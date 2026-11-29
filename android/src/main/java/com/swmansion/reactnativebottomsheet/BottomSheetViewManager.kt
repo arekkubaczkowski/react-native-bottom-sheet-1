@@ -123,9 +123,9 @@ class BottomSheetViewManager :
           "insetRight" to inset("insetRight"),
           "insetBottom" to inset("insetBottom"),
           "widestCard" to (map.hasKey("widestCard") && map.getBoolean("widestCard")),
-          "cornerRadius" to
-            (if (map.hasKey("cornerRadius")) map.getDouble("cornerRadius") else -1.0),
-          "cornerRadiusTransitionDistance" to inset("cornerRadiusTransitionDistance"),
+          "cornerRadii" to
+            (if (map.hasKey("cornerRadii")) map.getArray("cornerRadii")?.toArrayList() else null)
+              .orEmpty(),
           "maxWidth" to inset("maxWidth"),
           "placementBias" to
             (if (map.hasKey("placementBias")) map.getDouble("placementBias") else 0.5),

@@ -55,44 +55,44 @@ describe('normalizeDetents', () => {
 });
 
 describe('detent corner radius', () => {
-  const normalize = (detents: Parameters<typeof normalizeDetents>[0]) =>
+  const normalize = (
+    detents: Parameters<typeof normalizeDetents>[0],
+    rtl = false
+  ) =>
     normalizeDetents(
       detents,
       0,
       { maxWidth: 0, placementBias: 0.5 },
       true,
-      false
+      rtl,
+      [32, 24, 16, 8]
     );
 
-  test('preserves a zero override and ignores the option while closed', () => {
-    const detents = normalize([
-      { value: 0, cornerRadius: -1, cornerRadiusTransitionDistance: -1 },
-      '50%',
-      { value: '100%', cornerRadius: 0, cornerRadiusTransitionDistance: 50 },
-    ]);
+  test('inherits the sheet shape and resolves only the overridden corners', () => {
     expect(
-      detents.map(({ cornerRadius, cornerRadiusTransitionDistance }) => [
-        cornerRadius,
-        cornerRadiusTransitionDistance,
-      ])
-    ).toEqual([
-      [-1, 0],
-      [-1, 0],
-      [0, 50],
-    ]);
+      normalize(
+        [
+          { value: 0, surfaceStyle: { borderRadius: -1 } },
+          '30%',
+          { value: '40%', surfaceStyle: {} },
+          { value: '50%', surfaceStyle: { borderBottomLeftRadius: 0 } },
+          {
+            value: '100%',
+            surfaceStyle: { borderRadius: 0, borderTopStartRadius: 12 },
+          },
+        ],
+        true
+      ).map((detent) => detent.cornerRadii)
+    ).toEqual([[], [], [], [32, 24, 16, 0], [0, 12, 0, 0]]);
   });
 
-  test('validates public radius and distance', () => {
-    expect(() => normalize([{ value: 300, cornerRadius: -1 }])).toThrow(
-      'cornerRadius'
-    );
-    expect(() =>
-      normalize([{ value: 300, cornerRadiusTransitionDistance: Infinity }])
-    ).toThrow('cornerRadiusTransitionDistance');
-    for (const distance of [-1, 0, NaN]) {
+  test('validates per-detent radii', () => {
+    for (const radius of [-1, Infinity, NaN]) {
       expect(() =>
-        normalize([{ value: 300, cornerRadiusTransitionDistance: distance }])
-      ).toThrow('cornerRadiusTransitionDistance');
+        normalize([
+          { value: 300, surfaceStyle: { borderBottomEndRadius: radius } },
+        ])
+      ).toThrow('borderBottomEndRadius');
     }
   });
 });

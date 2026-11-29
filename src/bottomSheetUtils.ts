@@ -225,17 +225,16 @@ const invalidCornerRadiusError = (key: string, value: unknown) =>
     `Invalid bottom sheet surfaceStyle: \`${key}\` received ${String(value)}. Expected a finite, non-negative number.`
   );
 
-/**
- * Resolves a surface style into physical corner radii for the native host.
- * Start/end corners take precedence over left/right ones. As in React Native's
- * own border-radius resolution, Android swaps left and right in RTL unless the
- * app opted out; iOS and web keep them physical.
- */
-export const resolveSurfaceStyle = (
-  style: StyleProp<SurfaceStyle>,
-  isRTL: boolean
-): ResolvedSurfaceStyle => {
-  const flattened: SurfaceStyle = StyleSheet.flatten(style) ?? {};
+export type DetentSurfaceStyle = Pick<
+  SurfaceStyle,
+  Extract<keyof SurfaceStyle, `border${string}Radius`>
+>;
+
+const resolveCornerRadii = (
+  flattened: DetentSurfaceStyle,
+  isRTL: boolean,
+  fallback: readonly number[]
+) => {
   for (const [key, value] of Object.entries(flattened)) {
     if (
       key.endsWith('Radius') &&
@@ -263,30 +262,48 @@ export const resolveSurfaceStyle = (
   const bottomRight = isRTL ? borderBottomStartRadius : borderBottomEndRadius;
   const swapsSides =
     isRTL && Platform.OS === 'android' && I18nManager.doLeftAndRightSwapInRTL;
+  return [
+    topLeft ??
+      (swapsSides ? borderTopRightRadius : borderTopLeftRadius) ??
+      borderRadius ??
+      fallback[0] ??
+      0,
+    topRight ??
+      (swapsSides ? borderTopLeftRadius : borderTopRightRadius) ??
+      borderRadius ??
+      fallback[1] ??
+      0,
+    bottomRight ??
+      (swapsSides ? borderBottomLeftRadius : borderBottomRightRadius) ??
+      borderRadius ??
+      fallback[2] ??
+      0,
+    bottomLeft ??
+      (swapsSides ? borderBottomRightRadius : borderBottomLeftRadius) ??
+      borderRadius ??
+      fallback[3] ??
+      0,
+  ];
+};
+
+/**
+ * Resolves a surface style into physical corner radii for the native host.
+ * Start/end corners take precedence over left/right ones. As in React Native's
+ * own border-radius resolution, Android swaps left and right in RTL unless the
+ * app opted out; iOS and web keep them physical.
+ */
+export const resolveSurfaceStyle = (
+  style: StyleProp<SurfaceStyle>,
+  isRTL: boolean
+): ResolvedSurfaceStyle => {
+  const flattened: SurfaceStyle = StyleSheet.flatten(style) ?? {};
   const elevation = flattened.elevation ?? 0;
   if (!Number.isFinite(elevation) || elevation < 0) {
     throw invalidShadowPropError('elevation', flattened.elevation);
   }
 
   return {
-    cornerRadii: [
-      topLeft ??
-        (swapsSides ? borderTopRightRadius : borderTopLeftRadius) ??
-        borderRadius ??
-        0,
-      topRight ??
-        (swapsSides ? borderTopLeftRadius : borderTopRightRadius) ??
-        borderRadius ??
-        0,
-      bottomRight ??
-        (swapsSides ? borderBottomLeftRadius : borderBottomRightRadius) ??
-        borderRadius ??
-        0,
-      bottomLeft ??
-        (swapsSides ? borderBottomRightRadius : borderBottomLeftRadius) ??
-        borderRadius ??
-        0,
-    ],
+    cornerRadii: resolveCornerRadii(flattened, isRTL, []),
     cornerCurve: flattened.borderCurve ?? 'circular',
     // The first shadow draws on top. A view's `shadow*` shadow sits below its
     // `boxShadow` in React Native.
@@ -345,17 +362,8 @@ export type DetentConfig = Readonly<{
    * card. Ignored at a closed detent.
    */
   insets?: DetentInsets;
-  /**
-   * Overrides all four surface corner radii at this detent. Omit to inherit
-   * the individual radii from `surfaceStyle`. Ignored at a closed detent.
-   */
-  cornerRadius?: number;
-  /**
-   * A positive distance, in layout units below this detent, over which its
-   * corners blend from the previous open detent. Omit to blend over the whole
-   * interval. New radii follow the same curve as the sheet surface.
-   */
-  cornerRadiusTransitionDistance?: number;
+  /** Corner overrides at this height. Unspecified corners inherit the sheet's radii. */
+  surfaceStyle?: DetentSurfaceStyle;
 }>;
 
 /** A modal sheet’s detent with its options. */
@@ -391,10 +399,8 @@ type NormalizedDetent = Readonly<{
   /** The sheet's `placement` as a physical bias. The same on every detent. */
   placementBias: number;
   scrimOpacity: number;
-  /** -1 inherits the surface radii; 0 is an explicit square corner. */
-  cornerRadius: number;
-  /** 0 blends over the entire interval. */
-  cornerRadiusTransitionDistance: number;
+  /** Empty when this detent inherits the sheet's shape. */
+  cornerRadii: number[];
 }>;
 
 /** The sheet-wide horizontal layout, carried on every native detent. */
@@ -519,36 +525,14 @@ const normalizeDetent = (
   topInset: ReturnType<typeof resolveTopInset>,
   cardLayout: CardLayout,
   modal: boolean,
-  isRTL: boolean
+  isRTL: boolean,
+  surfaceRadii: readonly number[]
 ): NormalizedDetent => {
   const config: ModalDetentConfig =
     typeof detent === 'object' && detent !== null ? detent : { value: detent };
   const { kind, value } = parseDetentValue(config.value, index);
   const isClosed = isNormalizedDetentClosed({ kind, value });
   const insets = resolveDetentInsets(config.insets, index, isRTL);
-  const radius = isClosed ? undefined : (config.cornerRadius ?? undefined);
-  const distance = isClosed
-    ? undefined
-    : (config.cornerRadiusTransitionDistance ?? undefined);
-  if (radius !== undefined && !isFiniteNonNegative(radius)) {
-    throw invalidDetentOptionError(
-      'cornerRadius',
-      radius,
-      index,
-      'a finite, non-negative number'
-    );
-  }
-  if (
-    distance !== undefined &&
-    (!isFiniteNonNegative(distance) || distance === 0)
-  ) {
-    throw invalidDetentOptionError(
-      'cornerRadiusTransitionDistance',
-      distance,
-      index,
-      'a finite, positive number'
-    );
-  }
   // Only a modal sheet has a scrim, so an inline sheet ignores the option
   // rather than validating it.
   const scrimOpacity =
@@ -569,8 +553,15 @@ const normalizeDetent = (
     widestCard: false,
     ...cardLayout,
     scrimOpacity,
-    cornerRadius: radius ?? -1,
-    cornerRadiusTransitionDistance: distance ?? 0,
+    cornerRadii:
+      !isClosed &&
+      config.surfaceStyle &&
+      Object.entries(config.surfaceStyle).some(
+        ([key, radius]) =>
+          key.startsWith('border') && key.endsWith('Radius') && radius != null
+      )
+        ? resolveCornerRadii(config.surfaceStyle, isRTL, surfaceRadii)
+        : [],
   };
 };
 
@@ -584,11 +575,20 @@ export const normalizeDetents = (
   topInset: number | undefined,
   cardLayout: CardLayout,
   modal: boolean,
-  isRTL: boolean
+  isRTL: boolean,
+  surfaceRadii: readonly number[] = []
 ): NormalizedDetent[] => {
   const resolvedTopInset = resolveTopInset(topInset);
   const normalized = detents.map((detent, index) =>
-    normalizeDetent(detent, index, resolvedTopInset, cardLayout, modal, isRTL)
+    normalizeDetent(
+      detent,
+      index,
+      resolvedTopInset,
+      cardLayout,
+      modal,
+      isRTL,
+      surfaceRadii
+    )
   );
   const widest = findWidestDetent(normalized);
   return normalized.map((detent) =>

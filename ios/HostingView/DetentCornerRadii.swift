@@ -1,39 +1,27 @@
 import Foundation
 
-struct DetentCornerRadius: Equatable {
-  let radius: CGFloat?
-  let distance: CGFloat
-}
-
 func resolveDetentCornerRadii(
   position: CGFloat,
   detents: [DetentSpec],
-  styles: [DetentCornerRadius],
+  styles: [[CGFloat]?],
   surface: [CGFloat]
 ) -> [CGFloat] {
   guard !detents.isEmpty else { return surface }
   let upper = detents.firstIndex { position < $0.position }
   let lower = upper.map { max(0, $0 - 1) } ?? (detents.count - 1)
-  let from = cornerStyle(at: lower, detents: detents, styles: styles)?.radius
-  guard let upper, upper > lower else {
-    return from.map { Array(repeating: $0, count: 4) } ?? surface
-  }
-  let target = cornerStyle(at: upper, detents: detents, styles: styles)
+  let from = cornerStyle(at: lower, detents: detents, styles: styles) ?? surface
+  guard let upper, upper > lower else { return from }
+  let to = cornerStyle(at: upper, detents: detents, styles: styles) ?? surface
   let span = detents[upper].position - detents[lower].position
-  let distance = target?.distance ?? 0
-  let window = distance > 0 ? min(span, distance) : span
-  let progress = min(1, max(0, 1 - (detents[upper].position - position) / window))
-  return surface.map { baseline in
-    let start = from ?? baseline
-    return start + ((target?.radius ?? baseline) - start) * progress
-  }
+  let progress = (position - detents[lower].position) / span
+  return zip(from, to).map { start, end in start + (end - start) * progress }
 }
 
 private func cornerStyle(
   at index: Int,
   detents: [DetentSpec],
-  styles: [DetentCornerRadius]
-) -> DetentCornerRadius? {
+  styles: [[CGFloat]?]
+) -> [CGFloat]? {
   let position = detents[index].position
   var first = index
   while first > 0, detents[first - 1].position == position {
@@ -41,27 +29,27 @@ private func cornerStyle(
   }
   var member = first
   while member < detents.count, detents[member].position == position {
-    if styles.indices.contains(member), styles[member].radius != nil {
-      return styles[member]
+    if styles.indices.contains(member), let style = styles[member] {
+      return style
     }
     member += 1
   }
-  return styles.indices.contains(first) ? styles[first] : nil
+  return nil
 }
 
 /// Selects the component a CALayer can animate while retaining a fixed corner mask.
 func detentCornerLayerIndex(
   surface: [CGFloat],
-  styles: [DetentCornerRadius]
+  styles: [[CGFloat]?]
 ) -> Int? {
-  if surface.dropFirst().allSatisfy({ $0 == surface[0] }) {
-    return 0
+  let index = surface.firstIndex { $0 > 0 } ?? 0
+  let uniform = surface.allSatisfy { $0 == surface[index] }
+  func fitsMask(_ radii: [CGFloat]) -> Bool {
+    radii.indices.allSatisfy { corner in
+      radii[corner] == ((uniform || surface[corner] > 0) ? radii[index] : 0)
+    }
   }
-  guard styles.allSatisfy({ ($0.radius ?? 0) == 0 }),
-        let first = surface.firstIndex(where: { $0 > 0 }),
-        surface.allSatisfy({ $0 == 0 || $0 == surface[first] })
-  else { return nil }
-  return first
+  return fitsMask(surface) && styles.allSatisfy { $0.map(fitsMask) ?? true } ? index : nil
 }
 
 func spreadCornerRadius(_ radius: CGFloat, by spread: CGFloat, tapered: Bool) -> CGFloat {

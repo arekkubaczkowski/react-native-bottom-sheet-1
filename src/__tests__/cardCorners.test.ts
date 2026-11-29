@@ -18,11 +18,7 @@ beforeAll(async () => {
   ({ SheetCard } = await import('../web/card'));
 });
 
-const rawDetent = (
-  value: number,
-  cornerRadius = -1,
-  cornerRadiusTransitionDistance = 0
-): RawDetent => ({
+const rawDetent = (value: number, cornerRadii: number[] = []): RawDetent => ({
   value,
   kind: 'points',
   programmatic: false,
@@ -35,8 +31,7 @@ const rawDetent = (
   maxWidth: 0,
   placementBias: 0.5,
   scrimOpacity: 1,
-  cornerRadius,
-  cornerRadiusTransitionDistance,
+  cornerRadii,
 });
 
 const createCard = (rawDetents: RawDetent[]) => {
@@ -92,42 +87,38 @@ describe('web card corners', () => {
     (globalThis as { window?: unknown }).window = { devicePixelRatio: 1 };
   });
 
-  test('keeps the surface shape until the final 50 units, in either direction', () => {
+  test('interpolates each corner over the full interval in both directions', () => {
     const card = createCard([
       rawDetent(0),
       rawDetent(400),
-      rawDetent(800, 0, 50),
+      rawDetent(800, [32, 24, 0, 0]),
     ]);
-    const baseline = '32px 24px 16px 8px';
-    expect(card.renderAt(749).radius).toBe(baseline);
-    expect(card.renderAt(750).radius).toBe(baseline);
-    const midway = card.renderAt(775);
-    expect(midway.radius).toBe('16px 12px 8px 4px');
-    expect(midway.clip).toContain('round 16px 12px 8px 4px');
-    const square = card.renderAt(800);
-    expect(square.radius).toBe('0px 0px 0px 0px');
-    expect(square.clip).toContain('round 0px 0px 0px 0px');
-    expect(card.renderAt(775)).toEqual(midway);
+    expect(card.renderAt(400).radius).toBe('32px 24px 16px 8px');
+    const midway = card.renderAt(600);
+    expect(midway.radius).toBe('32px 24px 8px 4px');
+    expect(midway.clip).toContain('round 32px 24px 8px 4px');
+    expect(card.renderAt(800).radius).toBe('32px 24px 0px 0px');
+    expect(card.renderAt(600)).toEqual(midway);
   });
 
   test('uses the first explicit style throughout a coincident detent group', () => {
     for (const coincident of [
-      [rawDetent(800, 0, 50), rawDetent(800)],
-      [rawDetent(800), rawDetent(800, 0, 50)],
-      [rawDetent(800, 0, 50), rawDetent(800, 12)],
+      [rawDetent(800, [0, 0, 0, 0]), rawDetent(800)],
+      [rawDetent(800), rawDetent(800, [0, 0, 0, 0])],
+      [rawDetent(800, [0, 0, 0, 0]), rawDetent(800, [12, 12, 12, 12])],
     ]) {
       const card = createCard([rawDetent(0), rawDetent(400), ...coincident]);
-      expect(card.renderAt(775).radius).toBe('16px 12px 8px 4px');
+      expect(card.renderAt(600).radius).toBe('16px 12px 8px 4px');
       expect(card.renderAt(800).radius).toBe('0px 0px 0px 0px');
       expect(card.renderAt(825).radius).toBe('0px 0px 0px 0px');
     }
   });
 
-  test('caps a transition distance at the interval and retains the first open shape while closing', () => {
+  test('retains the first open shape while closing', () => {
     const card = createCard([
       rawDetent(0),
-      rawDetent(770, 32),
-      rawDetent(800, 0, 50),
+      rawDetent(770, [32, 32, 32, 32]),
+      rawDetent(800, [0, 0, 0, 0]),
     ]);
     expect(card.renderAt(785).radius).toBe('16px 16px 16px 16px');
     expect(card.renderAt(100).radius).toBe('32px 32px 32px 32px');

@@ -102,6 +102,10 @@ using namespace facebook::react;
   {
     NSMutableArray<NSDictionary *> *detentsArray = [NSMutableArray new];
     for (const auto &detent : newViewProps.detents) {
+      NSMutableArray<NSNumber *> *cornerRadii = [NSMutableArray new];
+      for (const auto radius : detent.cornerRadii) {
+        [cornerRadii addObject:@(radius)];
+      }
       [detentsArray addObject:@{
         @"value": @(detent.value),
         @"kind": RCTNSStringFromString(detent.kind),
@@ -115,8 +119,7 @@ using namespace facebook::react;
         @"maxWidth": @(detent.maxWidth),
         @"placementBias": @(detent.placementBias),
         @"scrimOpacity": @(detent.scrimOpacity),
-        @"cornerRadius": @(detent.cornerRadius),
-        @"cornerRadiusTransitionDistance": @(detent.cornerRadiusTransitionDistance),
+        @"cornerRadii": cornerRadii,
       }];
     }
     [_sheetView setDetents:detentsArray];

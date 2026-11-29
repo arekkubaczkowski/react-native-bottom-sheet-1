@@ -56,8 +56,8 @@ export class SheetCard {
     if (elements === null || config === null) return;
     const { shadow } = elements;
     this.cornerRadiiDirty = true;
-    this.hasDetentCornerRadii = config.detents.some(
-      (detent) => (detent.cornerRadius ?? -1) >= 0
+    this.hasDetentCornerRadii = config.detents.some((detent) =>
+      Boolean(detent.cornerRadii?.length)
     );
     shadow.style.boxShadow = config.shadows
       .map(
@@ -133,30 +133,24 @@ export class SheetCard {
     const { config, detents, elements } = this.host;
     if (config === null || elements === null) return false;
     this.cornerRadiiDirty = false;
-    let lowerRadius = -1;
-    let upperRadius = -1;
+    let lowerRadii: readonly number[] | undefined;
+    let upperRadii: readonly number[] | undefined;
     let progress = 0;
     if (this.hasDetentCornerRadii && detents.length > 0) {
       const upper = detents.findIndex((detent) => position < detent.position);
       const lower = upper < 0 ? detents.length - 1 : Math.max(upper - 1, 0);
-      lowerRadius = this.cornerStyleAt(lower)?.cornerRadius ?? -1;
+      lowerRadii = this.cornerStyleAt(lower);
       if (upper > lower) {
         const span = detents[upper]!.position - detents[lower]!.position;
-        const target = this.cornerStyleAt(upper);
-        const distance = target?.cornerRadiusTransitionDistance || span;
-        upperRadius = target?.cornerRadius ?? -1;
-        progress = clamp(
-          1 - (detents[upper]!.position - position) / Math.min(distance, span),
-          0,
-          1
-        );
+        upperRadii = this.cornerStyleAt(upper);
+        progress = (position - detents[lower]!.position) / span;
       }
     }
     let changed = false;
     for (let corner = 0; corner < 4; corner++) {
       const baseline = config.cornerRadii[corner] ?? 0;
-      const from = lowerRadius < 0 ? baseline : lowerRadius;
-      const to = upperRadius < 0 ? baseline : upperRadius;
+      const from = lowerRadii?.[corner] ?? baseline;
+      const to = upperRadii?.[corner] ?? baseline;
       const radius = from + (to - from) * progress;
       if (this.appliedCornerRadii[corner] !== radius) {
         this.appliedCornerRadii[corner] = radius;
@@ -179,9 +173,9 @@ export class SheetCard {
     while (first > 0 && detents[first - 1]!.position === position) first--;
     for (let member = first; detents[member]?.position === position; member++) {
       const style = config?.detents[member];
-      if ((style?.cornerRadius ?? -1) >= 0) return style;
+      if (style?.cornerRadii?.length) return style.cornerRadii;
     }
-    return config?.detents[first];
+    return undefined;
   }
 
   private currentPosition() {

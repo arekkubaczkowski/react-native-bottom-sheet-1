@@ -124,8 +124,10 @@ export const SurfaceStyleScreen = () => {
             squareExpanded
               ? {
                   value: '90%',
-                  cornerRadius: 0,
-                  cornerRadiusTransitionDistance: 50,
+                  surfaceStyle: {
+                    borderBottomLeftRadius: 0,
+                    borderBottomRightRadius: 0,
+                  },
                 }
               : '90%',
           ]}
@@ -164,7 +166,11 @@ export const SurfaceStyleScreen = () => {
     >
       <Button title="Open sheet" onPress={() => setIndex(1)} />
       <Button
-        title={squareExpanded ? 'Keep corners at 90%' : 'Square corners at 90%'}
+        title={
+          squareExpanded
+            ? 'Keep corners at 90%'
+            : 'Square bottom corners at 90%'
+        }
         onPress={() => setSquareExpanded(!squareExpanded)}
       />
     </DemoScreen>

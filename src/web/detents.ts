@@ -295,11 +295,8 @@ export const areDetentCornerStylesEqual = (
   b: ReadonlyArray<RawDetent>
 ) =>
   a.length === b.length &&
-  a.every(
-    (detent, index) =>
-      detent.cornerRadius === b[index]!.cornerRadius &&
-      detent.cornerRadiusTransitionDistance ===
-        b[index]!.cornerRadiusTransitionDistance
+  a.every((detent, index) =>
+    areNumbersEqual(detent.cornerRadii ?? [], b[index]!.cornerRadii ?? [])
   );
 
 export const areResolvedDetentsEqual = (

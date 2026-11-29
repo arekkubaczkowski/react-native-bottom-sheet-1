@@ -1,15 +1,10 @@
 package com.swmansion.reactnativebottomsheet.host
 
-import kotlin.math.min
-
-/** Distances in physical pixels, like the resolved detent positions. */
-internal data class DetentCornerRadius(val radius: Float?, val distance: Float)
-
 /** Blends the corners without allocating or re-laying out content during a gesture. */
 internal fun resolveCornerRadii(
   position: Float,
   detents: List<DetentSpec>,
-  cornerStyles: List<DetentCornerRadius>,
+  cornerStyles: List<List<Float>?>,
   surface: FloatArray,
   result: FloatArray,
 ) {
@@ -19,20 +14,18 @@ internal fun resolveCornerRadii(
   }
   val upper = detents.indexOfFirst { position < it.position }
   val lower = if (upper < 0) detents.lastIndex else (upper - 1).coerceAtLeast(0)
-  val from = cornerStyleAt(lower, detents, cornerStyles)?.radius
-  val target = cornerStyleAt(upper, detents, cornerStyles)
-  val to = target?.radius
+  val from = cornerStyleAt(lower, detents, cornerStyles)
+  val to = cornerStyleAt(upper, detents, cornerStyles)
   val progress =
     if (upper > lower) {
       val span = detents[upper].position - detents[lower].position
-      val distance = target?.distance?.takeIf { it > 0f } ?: span
-      (1f - (detents[upper].position - position) / min(span, distance)).coerceIn(0f, 1f)
+      (position - detents[lower].position) / span
     } else {
       0f
     }
   for (i in result.indices) {
-    val start = from ?: surface[i]
-    val end = to ?: surface[i]
+    val start = from?.get(i) ?: surface[i]
+    val end = to?.get(i) ?: surface[i]
     result[i] = start + (end - start) * progress
   }
 }
@@ -40,18 +33,18 @@ internal fun resolveCornerRadii(
 private fun cornerStyleAt(
   index: Int,
   detents: List<DetentSpec>,
-  styles: List<DetentCornerRadius>,
-): DetentCornerRadius? {
+  styles: List<List<Float>?>,
+): List<Float>? {
   val position = detents.getOrNull(index)?.position ?: return null
   var first = index
   while (first > 0 && detents[first - 1].position == position) first--
   var member = first
   while (member < detents.size && detents[member].position == position) {
     val style = styles.getOrNull(member)
-    if (style?.radius != null) return style
+    if (style != null) return style
     member++
   }
-  return styles.getOrNull(first)
+  return null
 }
 
 /** CSS tapered outset keeps a changing shadow radius continuous at zero. */

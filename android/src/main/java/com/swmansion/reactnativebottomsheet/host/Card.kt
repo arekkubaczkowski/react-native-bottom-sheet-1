@@ -26,7 +26,7 @@ internal class Card(
 
   private val surfaceRadii = FloatArray(4)
   private val interpolatedRadii = FloatArray(4)
-  private var detentCornerRadii: List<DetentCornerRadius>? = null
+  private var detentCornerRadii: List<List<Float>?>? = null
   private var cornerRadiiDirty = false
 
   /** Physical corner radii of the card in dp: top-left, top-right, bottom-right, bottom-left. */
@@ -38,7 +38,7 @@ internal class Card(
     updateCardGeometry()
   }
 
-  fun setDetentCornerRadii(values: List<DetentCornerRadius>?) {
+  fun setDetentCornerRadii(values: List<List<Float>?>?) {
     if (detentCornerRadii == values) return
     detentCornerRadii = values
     updateClipping()

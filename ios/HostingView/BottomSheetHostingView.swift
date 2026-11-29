@@ -82,7 +82,7 @@ public final class BottomSheetHostingView: UIView {
   /// unclipped, as before cards existed, so content drawn outside the sheet
   /// (e.g., a surface's own shadow) stays visible.
   var cornerRadii: [CGFloat] = [0, 0, 0, 0]
-  var detentCornerRadii: [DetentCornerRadius]?
+  var detentCornerRadii: [[CGFloat]?]?
   var animatedCornerIndex: Int?
   var cornerCurve: CALayerCornerCurve = .circular
 
@@ -506,14 +506,11 @@ public final class BottomSheetHostingView: UIView {
     if hasLaidOut, rawDetentSpecs.last != previousTallestDetent || widestCardChanged {
       isContentRegionChangePending = true
     }
-    let cornerStyles = entries.map { entry in
-      let radius = CGFloat(truncating: entry["cornerRadius"] as? NSNumber ?? -1)
-      return DetentCornerRadius(
-        radius: radius >= 0 ? radius : nil,
-        distance: CGFloat(truncating: entry["cornerRadiusTransitionDistance"] as? NSNumber ?? 0)
-      )
+    let cornerStyles = entries.map { entry -> [CGFloat]? in
+      guard let radii = entry["cornerRadii"] as? [NSNumber], radii.count == 4 else { return nil }
+      return radii.map { CGFloat(truncating: $0) }
     }
-    let newCornerRadii = cornerStyles.contains { $0.radius != nil } ? cornerStyles : nil
+    let newCornerRadii = cornerStyles.contains { $0 != nil } ? cornerStyles : nil
     let cornerRadiiChanged = newCornerRadii != detentCornerRadii
     detentCornerRadii = newCornerRadii
     refreshDetentsFromLayout()

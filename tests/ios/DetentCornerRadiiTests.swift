@@ -1,18 +1,24 @@
 import Foundation
 
 struct DetentCornerRadiiTests {
-  private let inherited = DetentCornerRadius(radius: nil, distance: 0)
-  private let square = DetentCornerRadius(radius: 0, distance: 50)
+  private let inherited: [CGFloat]? = nil
+  private let square: [CGFloat] = [0, 0, 0, 0]
 
   func testCoincidentDetentsUseOneShapeThroughoutTheTransition() {
     let surface: [CGFloat] = [32, 24, 16, 8]
     let detents = [400, 800, 800].map { position in
       DetentSpec(position: CGFloat(position), programmatic: false, insets: DetentInsets())
     }
+    expectEqual(
+      resolveDetentCornerRadii(
+        position: 600, detents: detents, styles: [nil, [32, 24, 0, 0], nil], surface: surface
+      ),
+      [32, 24, 8, 4]
+    )
     for styles in [[inherited, square, inherited], [inherited, inherited, square]] {
       let samples: [(CGFloat, [CGFloat])] = [
-        (749, surface),
-        (775, [16, 12, 8, 4]),
+        (400, surface),
+        (600, [16, 12, 8, 4]),
         (800, [0, 0, 0, 0]),
         (825, [0, 0, 0, 0]),
       ]
@@ -29,7 +35,8 @@ struct DetentCornerRadiiTests {
 
   func testTopOnlyCornersCanUseTheLayerWhenTheOverrideIsZero() {
     let topCorners: [CGFloat] = [32, 32, 0, 0]
-    let rounded = DetentCornerRadius(radius: 18, distance: 50)
+    let rounded: [CGFloat] = [18, 18, 18, 18]
+    expectEqual(detentCornerLayerIndex(surface: rounded, styles: [topCorners]), nil)
     expectEqual(detentCornerLayerIndex(surface: topCorners, styles: [inherited, square]), 0)
     expectEqual(detentCornerLayerIndex(surface: [0, 32, 32, 0], styles: [square]), 1)
     expectEqual(detentCornerLayerIndex(surface: [0, 0, 0, 0], styles: [rounded]), 0)

@@ -110,18 +110,14 @@ internal class Detents(
     contentRegion.recomputeNativeGeometry()
     scrim.scrimOpacities = newScrimOpacities
     refreshDetentsFromLayout()
-    val cornerStyles = entries.map {
-      DetentCornerRadius(
-        radius =
-          (it["cornerRadius"] as? Number)
-            ?.toFloat()
-            ?.takeIf { radius -> radius >= 0f }
-            ?.times(state.density),
-        distance =
-          ((it["cornerRadiusTransitionDistance"] as? Number)?.toFloat() ?: 0f) * state.density,
-      )
+    val cornerStyles = entries.map { entry ->
+      (entry["cornerRadii"] as? List<*>)
+        ?.takeIf { it.size == 4 }
+        ?.map {
+          (it as Number).toFloat() * state.density
+        }
     }
-    card.setDetentCornerRadii(cornerStyles.takeIf { styles -> styles.any { it.radius != null } })
+    card.setDetentCornerRadii(cornerStyles.takeIf { styles -> styles.any { it != null } })
     // The re-resolved detents can change the card's shape at its current position.
     contentRegion.recomputeNativeGeometry()
     if (scrim.scrimOpacities != previousScrimOpacities) scrim.updateScrim()
