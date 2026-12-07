@@ -8,7 +8,7 @@ export type SnappingHost = {
     readonly settleDuration: number;
     targetIndex: number;
     pendingIndex: number | null;
-    scrimPinnedFull: boolean;
+    reanchorScrimOpacity: number | null;
     setTranslateY(ty: number): void;
     requestFrame(): void;
     emitPosition(): void;
@@ -36,7 +36,7 @@ export declare class SheetSnapping {
     get scrimDismissIndex(): number | null;
     isTargetClosed(): boolean;
     currentTranslateY(time?: number): number;
-    snapToIndex(index: number, velocity: number, emitIndexChange?: boolean, emitSettle?: boolean, preserveScrimPin?: boolean): void;
+    snapToIndex(index: number, velocity: number, emitIndexChange?: boolean, emitSettle?: boolean, preserveScrimOpacity?: boolean): void;
     cancelSpring(time?: number): number;
     private finishSpring;
     /** Advances the spring, if any, to a frame's time. */

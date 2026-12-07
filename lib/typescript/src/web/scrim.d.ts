@@ -2,11 +2,12 @@ import type { SheetSnapping } from './snapping.js';
 import type { BottomSheetWebConfig, BottomSheetWebElements, ResolvedDetent } from './types.js';
 /** The controller's state that the scrim's opacity derives from. */
 export type ScrimHost = {
-    readonly elements: BottomSheetWebElements | null;
-    readonly config: BottomSheetWebConfig | null;
+    readonly elements: Pick<BottomSheetWebElements, 'scrim' | 'scrimDismiss'> | null;
+    readonly config: Pick<BottomSheetWebConfig, 'modal' | 'detents'> | null;
     readonly hasLaidOut: boolean;
     readonly isPanning: boolean;
-    readonly scrimPinnedFull: boolean;
+    readonly reanchorScrimOpacity: number | null;
+    readonly targetIndex: number;
     readonly detents: ResolvedDetent[];
     readonly hostHeight: number;
     /** Whether a scrim press would ask the sheet to close. */

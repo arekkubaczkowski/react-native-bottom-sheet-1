@@ -54,7 +54,6 @@ export declare const areNumbersEqual: (a: ReadonlyArray<number>, b: ReadonlyArra
 export declare const areShadowsEqual: (a: BottomSheetWebConfig["shadows"], b: BottomSheetWebConfig["shadows"]) => boolean;
 export declare const areRawDetentsEqual: (a: ReadonlyArray<RawDetent>, b: ReadonlyArray<RawDetent>) => boolean;
 export declare const areDetentCornerStylesEqual: (a: ReadonlyArray<RawDetent>, b: ReadonlyArray<RawDetent>) => boolean;
-export declare const areScrimOpacitiesEqual: (a: ReadonlyArray<RawDetent>, b: ReadonlyArray<RawDetent>) => boolean;
 export declare const areResolvedDetentsEqual: (a: ResolvedDetent[], b: ResolvedDetent[]) => boolean;
 export {};
 //# sourceMappingURL=detents.d.ts.map
