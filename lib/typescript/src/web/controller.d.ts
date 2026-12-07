@@ -29,7 +29,7 @@ export declare class BottomSheetWebController {
     private appliedSurfaceOverflow;
     translateY: number;
     lastReportedError: string | null;
-    scrimPinnedFull: boolean;
+    reanchorScrimOpacity: number | null;
     isPanning: boolean;
     private frameRequest;
     private lastFrameTime;

@@ -654,7 +654,7 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
     gestures.clearTouchState()
     scrim.clearScrimProgress()
     state.suppressScrimForClosingTarget = false
-    state.scrimPinnedFull = false
+    state.reanchorScrimOpacity = null
     for (i in clipContainer.childCount - 1 downTo 0) {
       removeSheetChildAt(i)
     }

@@ -13,7 +13,7 @@ export type GesturesHost = {
     readonly momentum: Pick<ScrollMomentum, 'cancel' | 'start'>;
     isPanning: boolean;
     pendingIndex: number | null;
-    scrimPinnedFull: boolean;
+    reanchorScrimOpacity: number | null;
     requireConfig(): BottomSheetWebConfig;
     setTranslateY(ty: number): void;
     emitPosition(): void;
