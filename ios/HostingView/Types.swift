@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// The space kept around the card at a detent.
 struct DetentInsets: Equatable {

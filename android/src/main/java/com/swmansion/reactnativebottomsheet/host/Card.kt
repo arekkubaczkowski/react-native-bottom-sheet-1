@@ -54,15 +54,10 @@ internal class Card(
     val styles = detentCornerRadii
     if (!cornerRadiiDirty && styles == null) return
     cornerRadiiDirty = false
-    val radii =
-      if (styles == null) {
-        surfaceRadii
-      } else {
-        resolveCornerRadii(position, state.detentSpecs, styles, surfaceRadii, interpolatedRadii)
-        interpolatedRadii
-      }
+    val radii = interpolatedRadii
+    resolveCornerRadii(position, state.detentSpecs, styles.orEmpty(), surfaceRadii, radii)
     clipContainer.setCornerRadii(radii)
-    for (shadowView in shadowViews) shadowView.setCornerRadii(radii, taperedSpread = styles != null)
+    for (shadowView in shadowViews) shadowView.setCornerRadii(radii)
   }
 
   /** Outset card shadows, with lengths in dp. */

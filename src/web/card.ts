@@ -136,7 +136,7 @@ export class SheetCard {
     let lowerRadii: readonly number[] | undefined;
     let upperRadii: readonly number[] | undefined;
     let progress = 0;
-    if (this.hasDetentCornerRadii && detents.length > 0) {
+    if (detents.length > 0) {
       const upper = detents.findIndex((detent) => position < detent.position);
       const lower = upper < 0 ? detents.length - 1 : Math.max(upper - 1, 0);
       lowerRadii = this.cornerStyleAt(lower);

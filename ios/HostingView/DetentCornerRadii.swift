@@ -52,10 +52,11 @@ func detentCornerLayerIndex(
   return fitsMask(surface) && styles.allSatisfy { $0.map(fitsMask) ?? true } ? index : nil
 }
 
-func spreadCornerRadius(_ radius: CGFloat, by spread: CGFloat, tapered: Bool) -> CGFloat {
+func spreadCornerRadius(_ radius: CGFloat, by spread: CGFloat) -> CGFloat {
   guard radius > 0 else { return 0 }
-  if tapered, radius < spread {
-    // CSS tapered outset keeps a changing shadow radius continuous at zero.
+  if radius < spread {
+    // Tapers the spread like CSS and React Native's boxShadow, so a corner's
+    // shadow stays continuous as its radius shrinks to zero.
     let ratio = radius / spread
     return radius * (4 - 3 * ratio + ratio * ratio)
   }

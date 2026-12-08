@@ -180,9 +180,7 @@ extension BottomSheetHostingView {
     let rect = cardRect.insetBy(dx: -outset, dy: -outset)
     // A negative spread can leave no shape, which then casts no shadow.
     guard !rect.isNull else { return CGMutablePath() }
-    let grown = radii.map {
-      spreadCornerRadius($0, by: outset, tapered: detentCornerRadii != nil)
-    }
+    let grown = radii.map { spreadCornerRadius($0, by: outset) }
     // Corner transforms map the top-right corner's local frame (origin at the
     // corner, x leftward-negative along the top edge, y down the right edge)
     // onto each corner, clockwise from the top right.
@@ -206,21 +204,14 @@ extension BottomSheetHostingView {
       path.move(to: CGPoint(x: rect.minX + clamped[3].0, y: rect.minY))
       for (radius, transform) in clamped {
         path.addLine(to: CGPoint(x: -radius, y: 0).applying(transform))
-        if detentCornerRadii != nil {
-          // Keep the same path elements at radius zero for Core Animation.
-          let controlOffset = radius * (1 - 0.5522847498)
-          path.addCurve(
-            to: CGPoint(x: 0, y: radius).applying(transform),
-            control1: CGPoint(x: -controlOffset, y: 0).applying(transform),
-            control2: CGPoint(x: 0, y: controlOffset).applying(transform)
-          )
-        } else {
-          path.addArc(
-            tangent1End: CGPoint.zero.applying(transform),
-            tangent2End: CGPoint(x: 0, y: radius).applying(transform),
-            radius: radius
-          )
-        }
+        // A curve even at radius zero keeps the path's elements the same,
+        // so Core Animation can interpolate a corner to and from square.
+        let controlOffset = radius * (1 - 0.5522847498)
+        path.addCurve(
+          to: CGPoint(x: 0, y: radius).applying(transform),
+          control1: CGPoint(x: -controlOffset, y: 0).applying(transform),
+          control2: CGPoint(x: 0, y: controlOffset).applying(transform)
+        )
       }
     }
     path.closeSubpath()
@@ -333,41 +324,31 @@ extension BottomSheetHostingView {
     let corners: [CACornerMask] = [
       .layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner, .layerMinXMaxYCorner,
     ]
-    let rounded = cornerRadii.filter { $0 > 0 }
     let roundedMask = zip(cornerRadii, corners).reduce(into: CACornerMask()) { mask, corner in
       if corner.0 > 0 {
         mask.insert(corner.1)
       }
     }
     clipContainer.clipsToBounds = isCardShaped
-    animatedCornerIndex = detentCornerRadii.flatMap {
-      detentCornerLayerIndex(surface: cornerRadii, styles: $0)
-    }
-    let staticRadius = rounded.first.flatMap { radius in
-      rounded.allSatisfy { abs($0 - radius) < 0.01 } ? radius : nil
-    }
-    if let radius = animatedCornerIndex.map({ cornerRadii[$0] }) ??
-      (detentCornerRadii == nil ? staticRadius : nil)
-    {
-      let usesAllCorners = animatedCornerIndex != nil &&
-        cornerRadii.allSatisfy { $0 == radius }
+    animatedCornerIndex = detentCornerLayerIndex(
+      surface: cornerRadii,
+      styles: detentCornerRadii ?? []
+    )
+    if let animatedCornerIndex {
+      let radius = cornerRadii[animatedCornerIndex]
       clipContainer.layer.cornerRadius = radius
-      clipContainer.layer.maskedCorners = usesAllCorners
+      clipContainer.layer.maskedCorners = cornerRadii.allSatisfy { $0 == radius }
         ? CACornerMask(corners)
         : roundedMask
       clipContainer.layer.cornerCurve = cornerCurve
       clipContainer.layer.mask = nil
       cardMask = nil
-    } else if detentCornerRadii != nil || !rounded.isEmpty {
+    } else {
       clipContainer.layer.cornerRadius = 0
       let mask = cardMask ?? CAShapeLayer()
       mask.frame = .zero
       clipContainer.layer.mask = mask
       cardMask = mask
-    } else {
-      clipContainer.layer.cornerRadius = 0
-      clipContainer.layer.mask = nil
-      cardMask = nil
     }
     applyCardGeometry(forPosition: sheetContainerHeight - sheetContainer.transform.ty)
     if refreshSettle, let cardSettleAnimation {
@@ -451,7 +432,7 @@ extension BottomSheetHostingView {
   }
 
   var isContentAnimationStale: Bool {
-    guard hasCardGaps, cardSettleAnimation != nil else { return false }
+    guard cardSettleAnimation != nil else { return false }
     return contentAnimationLayouts != currentContentLayouts
   }
 

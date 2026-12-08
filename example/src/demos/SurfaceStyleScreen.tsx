@@ -120,7 +120,7 @@ export const SurfaceStyleScreen = () => {
         <ModalBottomSheet
           detents={[
             0,
-            320,
+            { value: 320, insets: { left: 12, right: 12, bottom: 24 } },
             squareExpanded
               ? {
                   value: '90%',

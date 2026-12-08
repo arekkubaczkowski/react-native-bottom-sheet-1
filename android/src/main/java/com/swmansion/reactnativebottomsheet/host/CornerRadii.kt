@@ -47,10 +47,13 @@ private fun cornerStyleAt(
   return null
 }
 
-/** CSS tapered outset keeps a changing shadow radius continuous at zero. */
-internal fun spreadCornerRadius(radius: Float, spread: Float, tapered: Boolean): Float {
+/**
+ * Tapers the spread like CSS and React Native's boxShadow, so a corner's shadow stays continuous as
+ * its radius shrinks to zero.
+ */
+internal fun spreadCornerRadius(radius: Float, spread: Float): Float {
   if (radius <= 0f) return 0f
-  if (tapered && radius < spread) {
+  if (radius < spread) {
     val ratio = radius / spread
     return radius * (4f - 3f * ratio + ratio * ratio)
   }

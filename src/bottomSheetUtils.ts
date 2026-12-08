@@ -230,20 +230,24 @@ export type DetentSurfaceStyle = Pick<
   Extract<keyof SurfaceStyle, `border${string}Radius`>
 >;
 
+/**
+ * Resolves a style's corner radii, filling unset corners from `fallback`.
+ * Empty when the style sets no corner radius.
+ */
 const resolveCornerRadii = (
   flattened: DetentSurfaceStyle,
   isRTL: boolean,
   fallback: readonly number[]
-) => {
+): number[] => {
+  let setsCornerRadius = false;
   for (const [key, value] of Object.entries(flattened)) {
-    if (
-      key.endsWith('Radius') &&
-      value != null &&
-      (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
-    ) {
+    if (!key.endsWith('Radius') || value == null) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
       throw invalidCornerRadiusError(key, value);
     }
+    if (key.startsWith('border')) setsCornerRadius = true;
   }
+  if (!setsCornerRadius) return [];
 
   const {
     borderRadius,
@@ -302,8 +306,9 @@ export const resolveSurfaceStyle = (
     throw invalidShadowPropError('elevation', flattened.elevation);
   }
 
+  const cornerRadii = resolveCornerRadii(flattened, isRTL, []);
   return {
-    cornerRadii: resolveCornerRadii(flattened, isRTL, []),
+    cornerRadii: cornerRadii.length > 0 ? cornerRadii : [0, 0, 0, 0],
     cornerCurve: flattened.borderCurve ?? 'circular',
     // The first shadow draws on top. A view's `shadow*` shadow sits below its
     // `boxShadow` in React Native.
@@ -554,12 +559,7 @@ const normalizeDetent = (
     ...cardLayout,
     scrimOpacity,
     cornerRadii:
-      !isClosed &&
-      config.surfaceStyle &&
-      Object.entries(config.surfaceStyle).some(
-        ([key, radius]) =>
-          key.startsWith('border') && key.endsWith('Radius') && radius != null
-      )
+      !isClosed && config.surfaceStyle
         ? resolveCornerRadii(config.surfaceStyle, isRTL, surfaceRadii)
         : [],
   };

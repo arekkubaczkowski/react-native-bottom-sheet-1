@@ -39,10 +39,10 @@ class CornerRadiiTest {
 
   @Test
   fun `outset shadows taper while the corners approach zero`() {
-    assertEquals(0f, spreadCornerRadius(0f, 20f, tapered = true), 0f)
-    assertEquals(0.039985f, spreadCornerRadius(0.01f, 20f, tapered = true), 0.0001f)
-    assertEquals(27.5f, spreadCornerRadius(10f, 20f, tapered = true), 0f)
-    assertEquals(30f, spreadCornerRadius(10f, 20f, tapered = false), 0f)
-    assertEquals(0f, spreadCornerRadius(10f, -20f, tapered = true), 0f)
+    assertEquals(0f, spreadCornerRadius(0f, 20f), 0f)
+    assertEquals(0.039985f, spreadCornerRadius(0.01f, 20f), 0.0001f)
+    assertEquals(27.5f, spreadCornerRadius(10f, 20f), 0f)
+    assertEquals(30f, spreadCornerRadius(20f, 10f), 0f)
+    assertEquals(0f, spreadCornerRadius(10f, -20f), 0f)
   }
 }
