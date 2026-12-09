@@ -7,8 +7,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.facebook.react.R
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactStylesDiffMap
 import com.facebook.react.uimanager.TouchTargetHelper
 import com.facebook.react.views.view.ReactViewGroup
 import java.time.Duration
@@ -44,13 +46,19 @@ class BottomSheetHostViewAnchorTest {
         )
       host.setDetents(detents)
       val wrapper = ReactViewGroup(activity)
-      val delegate = BottomSheetContentPointerEventsDelegate(BottomSheetContentWrapperViewManager())
-      delegate.setProperty(wrapper, "pointerEvents", "box-none")
+      val manager = BottomSheetContentWrapperViewManager()
+      val pointerEvents = { value: String? ->
+        manager.updateProperties(
+          wrapper,
+          ReactStylesDiffMap(JavaOnlyMap().apply { putString("pointerEvents", value) }),
+        )
+      }
+      pointerEvents("box-none")
       assertEquals(PointerEvents.BOX_NONE, wrapper.pointerEvents)
-      delegate.setProperty(wrapper, "pointerEvents", null)
+      pointerEvents(null)
       assertEquals(PointerEvents.AUTO, wrapper.pointerEvents)
 
-      delegate.setProperty(wrapper, "pointerEvents", "box-none")
+      pointerEvents("box-none")
       val content = View(activity)
       content.id = 100
       val header = View(activity).apply { id = 102 }
