@@ -104,9 +104,18 @@ extension BottomSheetHostingView {
       let scale = contentScale(forCardWidth: card.width)
       current = scale > 0 ? card.height / scale : card.height
     }
-    let tallest = rawDetentSpecs.reduce(max(bounds.height, current)) { tallest, spec in
+    let lastIndex = rawDetentSpecs.count - 1
+    let lastDraggableIndex = rawDetentSpecs.lastIndex(where: { !$0.programmatic })
+    let tallest = rawDetentSpecs.enumerated().reduce(max(bounds.height, current)) { tallest, entry in
+      let (index, spec) = entry
       let scale = contentScale(for: spec.insets)
-      return scale > 0 ? max(tallest, cardHeightBound(for: spec) / scale) : tallest
+      guard scale > 0 else { return tallest }
+      var height = cardHeightBound(for: spec)
+      if index == lastIndex || index == lastDraggableIndex, height > 0 {
+        let room = max(0, bounds.height - height - spec.insets.bottom)
+        height += min(overdragLimit, room)
+      }
+      return max(tallest, height / scale)
     }
     let overflow = tallest - bounds.height
     return activeSpring != nil || isPanning ? max(overflow, previous) : overflow
@@ -221,15 +230,10 @@ extension BottomSheetHostingView {
     // was computed against — not the freshly resolved one.
     let previousMaxHeight =
       lastAppliedMaxDetentHeight.isFinite ? lastAppliedMaxDetentHeight : sheetContainerHeight
-    // Whether the scrim is currently fully opaque, i.e. the sheet is settled at
-    // or above the first non-zero detent. If so, a detent resize must not dip
-    // the scrim while the sheet re-anchors to the new geometry.
-    let wasScrimFull = hasLaidOut
-      && !isPanning
-      && modal
-      && firstOpenDetentPosition > 0
-      && currentSheetHeight + 0.5 >= firstOpenDetentPosition
-    scrimPinnedFull = scrimPinnedFull || wasScrimFull
+    // Keep the last rendered opacity as the starting bound for the new geometry.
+    if hasLaidOut, !isPanning, modal {
+      reanchorScrimOpacity = scrimView.alpha
+    }
     detentSpecs = resolvedDetents
 
     guard bounds.width > 0, bounds.height > 0, !detentSpecs.isEmpty else {
@@ -255,7 +259,7 @@ extension BottomSheetHostingView {
           velocity: 0,
           emitIndexChange: false,
           emitSettle: shouldEmitSettle,
-          preserveScrimPin: true
+          preserveScrimOpacity: true
         )
       } else {
         let currentVisibleHeight = previousMaxHeight - currentTranslationY
@@ -263,13 +267,13 @@ extension BottomSheetHostingView {
         let shouldAnimateHeight = shouldAnimateContentHeight(at: targetIndex)
         if abs(targetHeight - currentVisibleHeight) <= 0.5 {
           // No meaningful change.
+          reanchorScrimOpacity = nil
           setSheetTranslation(targetTy)
           emitPosition()
-          scrimPinnedFull = false
         } else if !shouldAnimateHeight {
+          reanchorScrimOpacity = nil
           setSheetTranslation(targetTy)
           emitPosition()
-          scrimPinnedFull = false
         } else {
           // The content detent changed (grew or shrank): re-anchor at the
           // current visible height, then animate to the new target. The surface
@@ -282,7 +286,7 @@ extension BottomSheetHostingView {
             velocity: 0,
             emitIndexChange: false,
             emitSettle: false,
-            preserveScrimPin: true
+            preserveScrimOpacity: true
           )
         }
       }
@@ -338,20 +342,19 @@ extension BottomSheetHostingView {
     appliedContentRegionInset = committedContentRegionInset
     // The transform pins the content by its center, which this layout may move.
     applyCardGeometry(forPosition: sheetContainerHeight - sheetContainer.transform.ty)
-    // So does a running settle's copy of it: the settle usually starts before
-    // the layout of the same transaction lands. Commits run per frame, so only
-    // rebuild it when the content actually moved.
-    if isContentAnimationStale {
+    refreshCardAnimations()
+    // The settle usually starts before the content layout for that transaction
+    // lands. Commits run per frame, so rebuild only when the content moved.
+    if bottomAnchoredContentView == nil, isContentAnimationStale {
       addContentAnimation()
     }
     guard isContentRegionChangePending else { return }
     refreshDetentsFromLayout()
   }
 
-  /// The content wrapper: the surface is its sibling, so skip it and the
-  /// wrapper is whatever else the sheet mounts.
+  /// Only the regular children can determine a content-sized detent.
   func findContentView() -> UIView? {
-    clipContainer.subviews.first(where: { $0 !== surfaceView })
+    cardContentViews.first { $0 !== surfaceView && $0 !== bottomAnchoredContentView }
   }
 
   private func findContentHeightMarker() -> UIView? {
@@ -363,7 +366,7 @@ extension BottomSheetHostingView {
     return contentView.subviews.first { nativeID(of: $0) == Self.contentHeightMarkerNativeID }
   }
 
-  private func nativeID(of view: UIView) -> String? {
+  func nativeID(of view: UIView) -> String? {
     // Fabric stores the `nativeID` prop in RCTViewComponentView's `nativeId`
     // property. Its header is C++ and cannot be imported here, so read the
     // property by name; views that do not declare it are never the marker.

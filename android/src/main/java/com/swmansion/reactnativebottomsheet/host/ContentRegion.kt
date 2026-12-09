@@ -111,10 +111,21 @@ internal class ContentRegion(
   // tall is just clipped.
   private fun surfaceOverflowPx(): Float {
     val current = if (state.hasLaidOut) card.currentLayoutHeightPx() else 0f
+    val lastIndex = state.rawDetentSpecs.lastIndex
+    val lastDraggableIndex = state.rawDetentSpecs.indexOfLast { !it.programmatic }
     val tallest =
-      state.rawDetentSpecs.fold(maxOf(state.height.toFloat(), current)) { tallest, spec ->
+      state.rawDetentSpecs.foldIndexed(maxOf(state.height.toFloat(), current)) {
+        index,
+        tallest,
+        spec ->
         val scale = state.contentScale(spec.insets)
-        if (scale > 0f) maxOf(tallest, cardHeightBound(spec) / scale) else tallest
+        if (scale <= 0f) return@foldIndexed tallest
+        var height = cardHeightBound(spec)
+        if ((index == lastIndex || index == lastDraggableIndex) && height > 0f) {
+          val room = (state.height - height - spec.insets.bottom).coerceAtLeast(0f)
+          height += minOf(OVERDRAG_LIMIT_DP * state.density, room)
+        }
+        maxOf(tallest, height / scale)
       }
     val overflow = tallest - state.height
     val isMoving = state.activeAnimation != null || state.isPanning
@@ -254,6 +265,8 @@ internal class ContentRegion(
         contentOffsetX = (card.shadowContentOffsetX / state.density).toDouble(),
         contentOffsetY = if (lastShadowOffsetY.isNaN()) 0.0 else lastShadowOffsetY.toDouble(),
         contentScale = card.shadowContentScale.toDouble(),
+        cardLeft = (card.shadowAnchorCardLeft / state.density).toDouble(),
+        cardHeight = (card.shadowAnchorCardHeight / state.density).toDouble(),
         frameWidth = (lastGeometryStateWidth / state.density).toDouble(),
         frameHeight = (lastGeometryStateHeight / state.density).toDouble(),
         contentRegionInset =
@@ -270,6 +283,8 @@ internal class ContentRegion(
     map.putDouble("contentOffsetX", snapshot.contentOffsetX)
     map.putDouble("contentOffsetY", snapshot.contentOffsetY)
     map.putDouble("contentScale", snapshot.contentScale)
+    map.putDouble("cardLeft", snapshot.cardLeft)
+    map.putDouble("cardHeight", snapshot.cardHeight)
     map.putDouble("frameWidth", snapshot.frameWidth)
     map.putDouble("frameHeight", snapshot.frameHeight)
     map.putDouble("contentRegionInset", snapshot.contentRegionInset)

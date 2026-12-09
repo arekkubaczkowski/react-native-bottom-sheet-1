@@ -40,7 +40,7 @@ extension BottomSheetHostingView {
     )
   }
 
-  private func snapshotTranslationY(for index: Int, in specs: [DetentSpec]) -> CGFloat {
+  func snapshotTranslationY(for index: Int, in specs: [DetentSpec]) -> CGFloat {
     sheetContainerHeight - (specs.indices.contains(index) ? specs[index].position : 0)
   }
 
@@ -106,7 +106,7 @@ extension BottomSheetHostingView {
     velocity: CGFloat,
     emitIndexChange: Bool = true,
     emitSettle: Bool = true,
-    preserveScrimPin: Bool = false
+    preserveScrimOpacity: Bool = false
   ) {
     guard index >= 0, index < detentSpecs.count else { return }
     // A newer snap supersedes the one a pan stopped.
@@ -123,14 +123,14 @@ extension BottomSheetHostingView {
         velocity: velocity,
         emitIndexChange: emitIndexChange,
         emitSettle: emitSettle,
-        preserveScrimPin: preserveScrimPin
+        preserveScrimOpacity: preserveScrimOpacity
       )
       return
     }
 
     targetIndex = index
-    if !preserveScrimPin {
-      scrimPinnedFull = false
+    if !preserveScrimOpacity {
+      reanchorScrimOpacity = nil
     }
 
     let currentTy: CGFloat
@@ -209,7 +209,7 @@ extension BottomSheetHostingView {
       velocity: request.velocity,
       emitIndexChange: request.emitIndexChange,
       emitSettle: request.emitSettle,
-      preserveScrimPin: request.preserveScrimPin
+      preserveScrimOpacity: request.preserveScrimOpacity
     )
   }
 
@@ -231,10 +231,10 @@ extension BottomSheetHostingView {
     stopDisplayLink()
     removeSettleAnimations()
 
+    reanchorScrimOpacity = nil
     setSheetTranslation(targetTy)
     refitScrollIndicators()
     emitPosition()
-    scrimPinnedFull = false
     setContentInteractionEnabled(true)
     updateInteractionState()
     refreshScrimAccessibilityFrameIfFocused()
@@ -265,6 +265,8 @@ extension BottomSheetHostingView {
     return visualTy
   }
 
+  static let flickThreshold: CGFloat = 600
+
   func bestSnapIndex(
     for position: CGFloat,
     velocity: CGFloat,
@@ -273,13 +275,11 @@ extension BottomSheetHostingView {
     let candidates = snapCandidateIndices(including: index)
     guard !candidates.isEmpty else { return targetIndex }
 
-    let flickThreshold: CGFloat = 600
-
-    if velocity < -flickThreshold {
+    if velocity < -Self.flickThreshold {
       return candidates.first(where: { detentSpecs[$0].position > position })
         ?? candidates.last ?? targetIndex
     }
-    if velocity > flickThreshold {
+    if velocity > Self.flickThreshold {
       return candidates.last(where: { detentSpecs[$0].position < position })
         ?? candidates.first ?? targetIndex
     }
@@ -307,13 +307,11 @@ extension BottomSheetHostingView {
     let candidates = snapshotCandidateIndices(including: index, in: specs)
     guard !candidates.isEmpty else { return targetIndex }
 
-    let flickThreshold: CGFloat = 600
-
-    if velocity < -flickThreshold {
+    if velocity < -Self.flickThreshold {
       return candidates.first(where: { specs[$0].position > position })
         ?? candidates.last ?? targetIndex
     }
-    if velocity > flickThreshold {
+    if velocity > Self.flickThreshold {
       return candidates.last(where: { specs[$0].position < position })
         ?? candidates.first ?? targetIndex
     }
