@@ -106,8 +106,6 @@ export interface BottomSheetProps {
    * Regular children alone determine the height of a `'content'` detent.
    */
   bottomAnchoredContent?: ReactNode;
-  /** @deprecated Use `bottomAnchoredContent`. */
-  iosBottomAnchoredContent?: ReactNode;
   /**
    * The fill of the sheet's surface: an optional element, typically a
    * background View, rendered behind the content. The library sizes and
@@ -324,7 +322,6 @@ export const BottomSheet = (props: BottomSheetProps) => {
   const {
     children,
     bottomAnchoredContent,
-    iosBottomAnchoredContent,
     surface,
     surfaceStyle,
     style,
@@ -356,8 +353,7 @@ export const BottomSheet = (props: BottomSheetProps) => {
   const usesWindowOverlay = modal && windowOverlay;
   const anchoredContent = resolveBottomAnchoredContent(
     Platform.OS,
-    bottomAnchoredContent,
-    iosBottomAnchoredContent
+    bottomAnchoredContent
   );
   const hasBottomAnchoredContent = anchoredContent != null;
   // All real geometry — the sheet's frame, the content wrapper's bounds, and

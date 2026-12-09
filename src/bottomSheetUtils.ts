@@ -23,12 +23,10 @@ export const BOTTOM_ANCHORED_CONTENT_NATIVE_ID =
 
 export const resolveBottomAnchoredContent = (
   platform: typeof Platform.OS,
-  content: ReactNode,
-  iosContent: ReactNode
+  content: ReactNode
 ) => {
   if (platform !== 'ios' && platform !== 'android') return null;
-  const slot = content ?? (platform === 'ios' ? iosContent : null);
-  return typeof slot === 'boolean' ? null : slot;
+  return typeof content === 'boolean' ? null : content;
 };
 
 /**

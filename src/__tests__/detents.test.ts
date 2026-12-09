@@ -28,19 +28,11 @@ beforeAll(async () => {
   ({ OVERDRAG_LIMIT } = await import('../web/dom'));
 });
 
-test('selects the native slot and preserves the iOS-only alias', () => {
-  expect(resolveBottomAnchoredContent('ios', undefined, 'legacy')).toBe(
-    'legacy'
-  );
-  expect(resolveBottomAnchoredContent('ios', 'shared', 'legacy')).toBe(
-    'shared'
-  );
-  expect(resolveBottomAnchoredContent('ios', false, 'legacy')).toBeNull();
-  expect(resolveBottomAnchoredContent('android', null, 'legacy')).toBeNull();
-  expect(resolveBottomAnchoredContent('android', 'shared', 'legacy')).toBe(
-    'shared'
-  );
-  expect(resolveBottomAnchoredContent('web', 'shared', 'legacy')).toBeNull();
+test('passes the native slot through on iOS and Android only', () => {
+  expect(resolveBottomAnchoredContent('ios', 'slot')).toBe('slot');
+  expect(resolveBottomAnchoredContent('android', 'slot')).toBe('slot');
+  expect(resolveBottomAnchoredContent('ios', false)).toBeNull();
+  expect(resolveBottomAnchoredContent('web', 'slot')).toBeNull();
 });
 
 const normalize = (detents: Parameters<typeof normalizeDetents>[0]) =>
