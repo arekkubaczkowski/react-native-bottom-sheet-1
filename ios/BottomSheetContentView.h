@@ -72,6 +72,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)unmountChildComponentView:(UIView *)childView;
 - (void)mountSurfaceComponentView:(UIView *)surfaceView atIndex:(NSInteger)index;
 - (void)unmountSurfaceComponentView:(UIView *)surfaceView;
+- (void)mountBottomAnchoredContentView:(UIView *)childView atIndex:(NSInteger)index;
+- (void)unmountBottomAnchoredContentView:(UIView *)childView;
 - (void)resetSheetState;
 
 @end

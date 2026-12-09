@@ -1,3 +1,4 @@
+#import "BottomSheetBottomAnchoredContentComponentView.h"
 #import "BottomSheetComponentView.h"
 #import "BottomSheetContentView.h"
 #import "BottomSheetPortalHostComponentView.h"
@@ -456,10 +457,10 @@ using namespace facebook::react;
 
 - (void)mountChildComponentView:(UIView<RCTComponentViewProtocol> *)childComponentView index:(NSInteger)index
 {
-  // Identify the visual surface by component type so the host can own its
-  // geometry. Everything else is treated as content.
   if ([childComponentView isKindOfClass:BottomSheetSurfaceComponentView.class]) {
     [_sheetView mountSurfaceComponentView:childComponentView atIndex:index];
+  } else if ([childComponentView isKindOfClass:BottomSheetBottomAnchoredContentComponentView.class]) {
+    [_sheetView mountBottomAnchoredContentView:childComponentView atIndex:index];
   } else {
     [_sheetView mountChildComponentView:childComponentView atIndex:index];
   }
@@ -469,6 +470,8 @@ using namespace facebook::react;
 {
   if ([childComponentView isKindOfClass:BottomSheetSurfaceComponentView.class]) {
     [_sheetView unmountSurfaceComponentView:childComponentView];
+  } else if ([childComponentView isKindOfClass:BottomSheetBottomAnchoredContentComponentView.class]) {
+    [_sheetView unmountBottomAnchoredContentView:childComponentView];
   } else {
     [_sheetView unmountChildComponentView:childComponentView];
   }

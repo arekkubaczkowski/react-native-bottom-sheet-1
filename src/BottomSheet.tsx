@@ -16,6 +16,7 @@ import type {
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
+  BottomSheetBottomAnchoredContentView,
   BottomSheetContentWrapperView,
   BottomSheetView,
   BottomSheetSurfaceView,
@@ -30,7 +31,6 @@ import {
   type SheetPlacement,
 } from './cardPlacement';
 import {
-  BOTTOM_ANCHORED_CONTENT_NATIVE_ID,
   CONTENT_HEIGHT_MARKER_NATIVE_ID,
   type Detent,
   isNormalizedDetentClosed,
@@ -570,14 +570,13 @@ export const BottomSheet = (props: BottomSheetProps) => {
             </BottomSheetSurfaceView>
           )}
           {hasBottomAnchoredContent && (
-            <BottomSheetContentWrapperView
+            <BottomSheetBottomAnchoredContentView
               collapsable={false}
-              nativeID={BOTTOM_ANCHORED_CONTENT_NATIVE_ID}
               pointerEvents="box-none"
               style={[styles.absoluteCardChild, absoluteCardChildStyle]}
             >
               {anchoredContent}
-            </BottomSheetContentWrapperView>
+            </BottomSheetBottomAnchoredContentView>
           )}
           <BottomSheetContentWrapperView
             collapsable={false}

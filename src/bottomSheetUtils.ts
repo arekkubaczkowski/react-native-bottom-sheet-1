@@ -17,9 +17,6 @@ import {
 // `BottomSheetHostView.kt`; keep the three in sync. The web host imports it.
 export const CONTENT_HEIGHT_MARKER_NATIVE_ID =
   'swm-bottom-sheet-content-height-marker';
-// Identifies the optional native anchor in both the native host and Fabric.
-export const BOTTOM_ANCHORED_CONTENT_NATIVE_ID =
-  'swm-bottom-sheet-bottom-anchored-content';
 
 export const resolveBottomAnchoredContent = (
   platform: typeof Platform.OS,

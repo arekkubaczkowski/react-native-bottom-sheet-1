@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.core.view.NestedScrollingParent3
 import androidx.core.view.ViewCompat
-import com.facebook.react.R
 import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.StateWrapper
 import com.facebook.react.views.view.ReactViewGroup
@@ -208,7 +207,7 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
 
   fun addSheetChild(child: View, index: Int) {
     val hostChild =
-      if (child.getTag(R.id.view_tag_native_id) == BOTTOM_ANCHORED_CONTENT_NATIVE_ID) {
+      if (child is BottomSheetBottomAnchoredContentView) {
         BottomSheetAnchorClipLayout(child)
       } else {
         child
@@ -698,8 +697,6 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
   }
 
   companion object {
-    internal const val BOTTOM_ANCHORED_CONTENT_NATIVE_ID =
-      "swm-bottom-sheet-bottom-anchored-content"
     // The `nativeID` the JS side gives the zero-height marker it appends to
     // the content wrapper. Mirrored in `bottomSheetUtils.ts` and
     // `BottomSheetHostingView.swift`; keep the three in sync.

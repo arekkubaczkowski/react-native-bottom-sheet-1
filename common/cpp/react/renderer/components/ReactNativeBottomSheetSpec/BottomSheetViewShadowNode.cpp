@@ -45,7 +45,7 @@ std::shared_ptr<const ShadowNode> BottomSheetViewShadowNode::withCardGeometry(
       content->kind() == BottomSheetCardContent::Kind::Surface
       ? state.surfaceOverflow
       : std::max<Float>(-state.contentRegionInset, 0);
-  const bool anchored = content->isBottomAnchored();
+  const bool anchored = content->kind() == BottomSheetCardContent::Kind::BottomAnchored;
   const auto offsetX = anchored ? state.cardLeft : state.contentOffsetX;
   const auto cardBottom =
       anchored ? std::optional<Float>(state.cardHeight) : std::nullopt;

@@ -68,12 +68,12 @@ class BottomSheetCardContent {
   enum class Kind {
     // Stretched between its offsets, which ignores margins.
     Surface,
+    BottomAnchored,
     // In flow, where a negative margin grows it.
     ContentWrapper,
   };
 
   virtual Kind kind() const = 0;
-  virtual bool isBottomAnchored() const = 0;
 
   bool hasCardGeometry(
       Float offsetX,
@@ -187,12 +187,6 @@ class BottomSheetCardContentShadowNode
     return cardContentKind;
   }
 
-  bool isBottomAnchored() const override {
-    return cardContentKind == Kind::ContentWrapper &&
-        this->getConcreteProps().nativeId ==
-            "swm-bottom-sheet-bottom-anchored-content";
-  }
-
   // These views are the library's own and never take a style transform, so the
   // card's is the whole of it.
   Transform getTransform() const override {
@@ -201,7 +195,7 @@ class BottomSheetCardContentShadowNode
 
  protected:
   void applyBottomOverflow() override {
-    if (cardContentKind == Kind::Surface || isBottomAnchored()) {
+    if (cardContentKind != Kind::ContentWrapper) {
       YGNodeStyleSetPosition(&this->yogaNode_, YGEdgeBottom, -bottomOverflow_);
     } else {
       YGNodeStyleSetMargin(&this->yogaNode_, YGEdgeBottom, -bottomOverflow_);
@@ -216,6 +210,14 @@ using BottomSheetSurfaceViewShadowNode = BottomSheetCardContentShadowNode<
     BottomSheetSurfaceViewProps,
     BottomSheetSurfaceViewEventEmitter,
     BottomSheetCardContent::Kind::Surface>;
+
+JSI_EXPORT extern const char BottomSheetBottomAnchoredContentViewComponentName[];
+
+using BottomSheetBottomAnchoredContentViewShadowNode = BottomSheetCardContentShadowNode<
+    BottomSheetBottomAnchoredContentViewComponentName,
+    BottomSheetBottomAnchoredContentViewProps,
+    BottomSheetBottomAnchoredContentViewEventEmitter,
+    BottomSheetCardContent::Kind::BottomAnchored>;
 
 JSI_EXPORT extern const char BottomSheetContentWrapperViewComponentName[];
 
@@ -238,6 +240,9 @@ inline const BottomSheetCardContent* bottomSheetCardContentOf(
   std::string_view name = node.getComponentName();
   if (name == BottomSheetSurfaceViewComponentName) {
     return &static_cast<const BottomSheetSurfaceViewShadowNode&>(node);
+  }
+  if (name == BottomSheetBottomAnchoredContentViewComponentName) {
+    return &static_cast<const BottomSheetBottomAnchoredContentViewShadowNode&>(node);
   }
   if (name == BottomSheetContentWrapperViewComponentName) {
     return &static_cast<const BottomSheetContentWrapperViewShadowNode&>(node);

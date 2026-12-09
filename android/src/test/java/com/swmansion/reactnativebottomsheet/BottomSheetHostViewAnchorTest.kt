@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.uimanager.PointerEvents
@@ -59,10 +58,9 @@ class BottomSheetHostViewAnchorTest {
       assertEquals(PointerEvents.AUTO, wrapper.pointerEvents)
 
       pointerEvents("box-none")
-      val content = View(activity)
+      val content = BottomSheetBottomAnchoredContentView(activity)
       content.id = 100
       val header = View(activity).apply { id = 102 }
-      content.setTag(R.id.view_tag_native_id, BottomSheetHostView.BOTTOM_ANCHORED_CONTENT_NATIVE_ID)
       host.addSheetChild(content, 0)
       wrapper.addView(header)
       host.addSheetChild(wrapper, 1)

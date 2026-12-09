@@ -215,6 +215,16 @@
   [_impl unmountSurfaceComponentView:surfaceView];
 }
 
+- (void)mountBottomAnchoredContentView:(UIView *)childView atIndex:(NSInteger)index
+{
+  [_impl mountBottomAnchoredContentView:childView atIndex:index];
+}
+
+- (void)unmountBottomAnchoredContentView:(UIView *)childView
+{
+  [_impl unmountBottomAnchoredContentView:childView];
+}
+
 - (void)resetSheetState
 {
   [_impl resetSheetState];

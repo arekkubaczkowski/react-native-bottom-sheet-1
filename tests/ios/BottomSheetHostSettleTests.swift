@@ -1,9 +1,5 @@
 import UIKit
 
-private final class AnchoredSlot: UIView {
-  @objc var nativeId: String { BottomSheetHostingView.bottomAnchoredContentNativeID }
-}
-
 @main
 struct BottomSheetHostSettleTests {
   @MainActor static func main() {
@@ -12,10 +8,10 @@ struct BottomSheetHostSettleTests {
     host.detentSpecs = [400, 800].map {
       DetentSpec(position: $0, programmatic: false, insets: DetentInsets())
     }
-    let slot = AnchoredSlot(frame: host.bounds)
+    let slot = UIView(frame: host.bounds)
     let list = UIScrollView(frame: slot.bounds)
     slot.addSubview(list)
-    host.mountChildComponentView(slot, atIndex: 0)
+    host.mountBottomAnchoredContentView(slot, atIndex: 0)
     for translation: CGFloat in [0, 400] {
       host.setSheetTranslation(translation)
       precondition(list.bounds.height == 800)
@@ -83,10 +79,10 @@ struct BottomSheetHostSettleTests {
     spring.values = [150, 80, 0]
     spring.keyTimes = [0, 0.5, 1]
     host.addCardAnimations(matching: spring)
-    host.unmountChildComponentView(slot)
+    host.unmountBottomAnchoredContentView(slot)
     precondition(slot.layer.animationKeys() == nil && slot.layer.transform.m42 == 0)
     precondition(host.bottomAnchorViewport.superview == nil && !host.clipContainer.clipsToBounds)
-    host.mountChildComponentView(slot, atIndex: 0)
+    host.mountBottomAnchoredContentView(slot, atIndex: 0)
     precondition(slot.layer.animation(forKey: BottomSheetHostingView.cardContentAnimationKey) != nil)
     host.resetSheetState()
     precondition(slot.superview == nil && CATransform3DIsIdentity(slot.layer.transform))

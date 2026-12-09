@@ -200,7 +200,6 @@ public final class BottomSheetHostingView: UIView {
   // content wrapper. Mirrored in `bottomSheetUtils.ts` and `BottomSheetHostView.kt`;
   // keep the three in sync.
   static let contentHeightMarkerNativeID = "swm-bottom-sheet-content-height-marker"
-  static let bottomAnchoredContentNativeID = "swm-bottom-sheet-bottom-anchored-content"
   var contentHeightMarker: UIView?
   weak var surfaceView: UIView?
   static var markerObservationContext = 0
@@ -680,37 +679,43 @@ public final class BottomSheetHostingView: UIView {
   }
 
   public func mountChildComponentView(_ childView: UIView, atIndex index: Int) {
-    if nativeID(of: childView) == Self.bottomAnchoredContentNativeID {
-      bottomAnchoredContentView = childView
-      bottomAnchorViewport.clipsToBounds = true
-      bottomAnchorViewport.layer.anchorPoint = .zero
-      bottomAnchorViewport.addSubview(childView)
-      clipContainer.insertSubview(bottomAnchorViewport, at: index)
-      clipContainer.clipsToBounds = true
-      applyCardGeometry(forPosition: sheetContainerHeight - sheetContainer.transform.ty)
-      if let cardSettleAnimation {
-        addCardAnimations(matching: cardSettleAnimation)
-      }
-    } else {
-      clipContainer.insertSubview(childView, at: index)
-    }
+    clipContainer.insertSubview(childView, at: index)
     refreshContentHeightMarker()
     setNeedsLayout()
   }
 
   public func unmountChildComponentView(_ childView: UIView) {
-    if bottomAnchoredContentView === childView {
-      bottomAnchoredContentView = nil
-      bottomAnchorViewport.layer.removeAllAnimations()
-      bottomAnchorViewport.removeFromSuperview()
-      clipContainer.clipsToBounds = isCardShaped
-    }
     // Fabric recycles the view, which must not keep the card's scale.
     childView.layer.removeAnimation(forKey: Self.cardContentAnimationKey)
     childView.layer.transform = CATransform3DIdentity
     childView.removeFromSuperview()
     refreshContentHeightMarker()
     setNeedsLayout()
+  }
+
+  public func mountBottomAnchoredContentView(_ childView: UIView, atIndex index: Int) {
+    bottomAnchoredContentView = childView
+    bottomAnchorViewport.clipsToBounds = true
+    bottomAnchorViewport.layer.anchorPoint = .zero
+    bottomAnchorViewport.addSubview(childView)
+    clipContainer.insertSubview(bottomAnchorViewport, at: index)
+    clipContainer.clipsToBounds = true
+    applyCardGeometry(forPosition: sheetContainerHeight - sheetContainer.transform.ty)
+    if let cardSettleAnimation {
+      addCardAnimations(matching: cardSettleAnimation)
+    }
+    refreshContentHeightMarker()
+    setNeedsLayout()
+  }
+
+  public func unmountBottomAnchoredContentView(_ childView: UIView) {
+    if bottomAnchoredContentView === childView {
+      bottomAnchoredContentView = nil
+      bottomAnchorViewport.layer.removeAllAnimations()
+      bottomAnchorViewport.removeFromSuperview()
+      clipContainer.clipsToBounds = isCardShaped
+    }
+    unmountChildComponentView(childView)
   }
 
   public func mountSurfaceComponentView(_ childView: UIView, atIndex index: Int) {
