@@ -12,6 +12,8 @@ struct BottomSheetHostSettleTests {
     let list = UIScrollView(frame: slot.bounds)
     slot.addSubview(list)
     host.mountBottomAnchoredContentView(slot, atIndex: 0)
+    // The slot clips itself; a plain card stays unclipped, as on Android.
+    precondition(!host.clipContainer.clipsToBounds && host.bottomAnchorViewport.clipsToBounds)
     for translation: CGFloat in [0, 400] {
       host.setSheetTranslation(translation)
       precondition(list.bounds.height == 800)

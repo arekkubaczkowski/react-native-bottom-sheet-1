@@ -699,7 +699,6 @@ public final class BottomSheetHostingView: UIView {
     bottomAnchorViewport.layer.anchorPoint = .zero
     bottomAnchorViewport.addSubview(childView)
     clipContainer.insertSubview(bottomAnchorViewport, at: index)
-    clipContainer.clipsToBounds = true
     applyCardGeometry(forPosition: sheetContainerHeight - sheetContainer.transform.ty)
     if let cardSettleAnimation {
       addCardAnimations(matching: cardSettleAnimation)
@@ -713,7 +712,6 @@ public final class BottomSheetHostingView: UIView {
       bottomAnchoredContentView = nil
       bottomAnchorViewport.layer.removeAllAnimations()
       bottomAnchorViewport.removeFromSuperview()
-      clipContainer.clipsToBounds = isCardShaped
     }
     unmountChildComponentView(childView)
   }
@@ -776,7 +774,6 @@ public final class BottomSheetHostingView: UIView {
     bottomAnchoredContentView = nil
     bottomAnchorViewport.removeFromSuperview()
     bottomAnchorTopInsets = []
-    clipContainer.clipsToBounds = isCardShaped
     sheetContainer.transform = .identity
     scrimView.alpha = 0
     scrimView.isHidden = true

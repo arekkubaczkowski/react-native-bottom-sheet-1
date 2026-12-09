@@ -357,7 +357,7 @@ extension BottomSheetHostingView {
   /// fall back to a mask drawn from `cardPath`, in the same curve.
   func updateCardShape() {
     let rounded = cornerRadii.filter { $0 > 0 }
-    clipContainer.clipsToBounds = isCardShaped || bottomAnchoredContentView != nil
+    clipContainer.clipsToBounds = isCardShaped
     if let radius = rounded.first, rounded.allSatisfy({ abs($0 - radius) < 0.01 }) {
       var corners: CACornerMask = []
       if cornerRadii[0] > 0 {
@@ -405,8 +405,8 @@ extension BottomSheetHostingView {
     animatedWidth = sheetContainer.bounds.width
     animatedBias = cardPlacementBias
     animatedMaxWidth = cardMaxWidth
-    // An unclipped card without shadows draws nothing that follows its
-    // geometry; the model geometry is enough.
+    // An unclipped card without shadows or an anchored slot draws nothing
+    // that follows its geometry; the model geometry is enough.
     guard isCardShaped || !cardShadows.isEmpty || bottomAnchoredContentView != nil else { return }
     let samples = (sheetAnimation.values ?? []).compactMap {
       ($0 as? CGFloat) ?? ($0 as? NSNumber).map { CGFloat(truncating: $0) }
