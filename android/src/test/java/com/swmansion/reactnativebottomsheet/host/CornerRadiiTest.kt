@@ -38,11 +38,23 @@ class CornerRadiiTest {
   }
 
   @Test
-  fun `outset shadows taper while the corners approach zero`() {
+  fun `a spread grows rounded corners and keeps sharp ones sharp`() {
     assertEquals(0f, spreadCornerRadius(0f, 20f), 0f)
-    assertEquals(0.039985f, spreadCornerRadius(0.01f, 20f), 0.0001f)
-    assertEquals(27.5f, spreadCornerRadius(10f, 20f), 0f)
-    assertEquals(30f, spreadCornerRadius(20f, 10f), 0f)
+    assertEquals(30f, spreadCornerRadius(10f, 20f), 0f)
+    assertEquals(10f, spreadCornerRadius(20f, -10f), 0f)
     assertEquals(0f, spreadCornerRadius(10f, -20f), 0f)
+  }
+
+  @Test
+  fun `spread corners interpolate between the detents`() {
+    val detents = listOf(400f, 800f).map { DetentSpec(it, false, DetentInsets()) }
+    val styles = listOf(null, List(4) { 0f })
+    val result = FloatArray(4)
+    resolveCornerRadii(400f, detents, styles, surface, result, spread = 8f)
+    assertArrayEquals(floatArrayOf(40f, 32f, 24f, 16f), result, 0f)
+    resolveCornerRadii(600f, detents, styles, surface, result, spread = 8f)
+    assertArrayEquals(floatArrayOf(20f, 16f, 12f, 8f), result, 0f)
+    resolveCornerRadii(800f, detents, styles, surface, result, spread = 8f)
+    assertArrayEquals(FloatArray(4), result, 0f)
   }
 }

@@ -1,17 +1,23 @@
 import Foundation
 
+/// The corner radii at `position`, each grown by `spread` at the detents and
+/// interpolated between them, so a spread corner changes continuously too.
 func resolveDetentCornerRadii(
   position: CGFloat,
   detents: [DetentSpec],
   styles: [[CGFloat]?],
-  surface: [CGFloat]
+  surface: [CGFloat],
+  spread: CGFloat = 0
 ) -> [CGFloat] {
-  guard !detents.isEmpty else { return surface }
+  let spreadSurface = surface.map { spreadCornerRadius($0, by: spread) }
+  guard !detents.isEmpty else { return spreadSurface }
   let upper = detents.firstIndex { position < $0.position }
   let lower = upper.map { max(0, $0 - 1) } ?? (detents.count - 1)
-  let from = cornerStyle(at: lower, detents: detents, styles: styles) ?? surface
+  let from = cornerStyle(at: lower, detents: detents, styles: styles)?
+    .map { spreadCornerRadius($0, by: spread) } ?? spreadSurface
   guard let upper, upper > lower else { return from }
-  let to = cornerStyle(at: upper, detents: detents, styles: styles) ?? surface
+  let to = cornerStyle(at: upper, detents: detents, styles: styles)?
+    .map { spreadCornerRadius($0, by: spread) } ?? spreadSurface
   let span = detents[upper].position - detents[lower].position
   let progress = (position - detents[lower].position) / span
   return zip(from, to).map { start, end in start + (end - start) * progress }
@@ -52,13 +58,7 @@ func detentCornerLayerIndex(
   return fitsMask(surface) && styles.allSatisfy { $0.map(fitsMask) ?? true } ? index : nil
 }
 
+/// Grows a rounded corner by a `boxShadow` spread; sharp corners stay sharp.
 func spreadCornerRadius(_ radius: CGFloat, by spread: CGFloat) -> CGFloat {
-  guard radius > 0 else { return 0 }
-  if radius < spread {
-    // Tapers the spread like CSS and React Native's boxShadow, so a corner's
-    // shadow stays continuous as its radius shrinks to zero.
-    let ratio = radius / spread
-    return radius * (4 - 3 * ratio + ratio * ratio)
-  }
-  return max(0, radius + spread)
+  radius > 0 ? max(0, radius + spread) : 0
 }

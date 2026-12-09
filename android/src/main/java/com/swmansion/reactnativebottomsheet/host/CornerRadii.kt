@@ -1,15 +1,20 @@
 package com.swmansion.reactnativebottomsheet.host
 
-/** Blends the corners without allocating or re-laying out content during a gesture. */
+/**
+ * Blends the corners without allocating or re-laying out content during a gesture. Each corner is
+ * grown by `spread` at the detents and interpolated between them, so a shadow's corners change
+ * continuously too.
+ */
 internal fun resolveCornerRadii(
   position: Float,
   detents: List<DetentSpec>,
   cornerStyles: List<List<Float>?>,
   surface: FloatArray,
   result: FloatArray,
+  spread: Float = 0f,
 ) {
   if (detents.isEmpty()) {
-    surface.copyInto(result)
+    for (i in result.indices) result[i] = spreadCornerRadius(surface[i], spread)
     return
   }
   val upper = detents.indexOfFirst { position < it.position }
@@ -24,8 +29,8 @@ internal fun resolveCornerRadii(
       0f
     }
   for (i in result.indices) {
-    val start = from?.get(i) ?: surface[i]
-    val end = to?.get(i) ?: surface[i]
+    val start = spreadCornerRadius(from?.get(i) ?: surface[i], spread)
+    val end = spreadCornerRadius(to?.get(i) ?: surface[i], spread)
     result[i] = start + (end - start) * progress
   }
 }
@@ -47,15 +52,6 @@ private fun cornerStyleAt(
   return null
 }
 
-/**
- * Tapers the spread like CSS and React Native's boxShadow, so a corner's shadow stays continuous as
- * its radius shrinks to zero.
- */
-internal fun spreadCornerRadius(radius: Float, spread: Float): Float {
-  if (radius <= 0f) return 0f
-  if (radius < spread) {
-    val ratio = radius / spread
-    return radius * (4f - 3f * ratio + ratio * ratio)
-  }
-  return (radius + spread).coerceAtLeast(0f)
-}
+/** Grows a rounded corner by a `boxShadow` spread; sharp corners stay sharp. */
+internal fun spreadCornerRadius(radius: Float, spread: Float): Float =
+  if (radius > 0f) (radius + spread).coerceAtLeast(0f) else 0f

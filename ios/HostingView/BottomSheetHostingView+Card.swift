@@ -161,26 +161,29 @@ extension BottomSheetHostingView {
     )
   }
 
-  func cardCornerRadii(forPosition position: CGFloat) -> [CGFloat] {
-    guard let styles = detentCornerRadii else { return cornerRadii }
+  /// The card's corner radii at `position`, grown by `spread` for a shadow.
+  func cardCornerRadii(forPosition position: CGFloat, spread: CGFloat = 0) -> [CGFloat] {
+    guard let styles = detentCornerRadii else {
+      return cornerRadii.map { spreadCornerRadius($0, by: spread) }
+    }
     return resolveDetentCornerRadii(
       position: max(position, firstOpenDetentPosition),
       detents: detentSpecs,
       styles: styles,
-      surface: cornerRadii
+      surface: cornerRadii,
+      spread: spread
     )
   }
 
-  /// The card's outline in `rect`. A positive `outset` grows the outline and
-  /// its rounded corners, as a `boxShadow` spread does; sharp corners stay
-  /// sharp. Clip, shadows and hit testing all read this one outline, so they
+  /// The card's outline in `rect` grown by `outset`, with `radii` as its
+  /// corners: for a shadow, the ones `cardCornerRadii` grew by the same
+  /// spread. Clip, shadows and hit testing all read this one outline, so they
   /// share the corner curve: continuous corners trace the same curve as
   /// `CALayer.cornerCurve = .continuous`.
-  func cardPath(in cardRect: CGRect, radii: [CGFloat], outset: CGFloat = 0) -> CGPath {
+  func cardPath(in cardRect: CGRect, radii grown: [CGFloat], outset: CGFloat = 0) -> CGPath {
     let rect = cardRect.insetBy(dx: -outset, dy: -outset)
     // A negative spread can leave no shape, which then casts no shadow.
     guard !rect.isNull else { return CGMutablePath() }
-    let grown = radii.map { spreadCornerRadius($0, by: outset) }
     // Corner transforms map the top-right corner's local frame (origin at the
     // corner, x leftward-negative along the top edge, y down the right edge)
     // onto each corner, clockwise from the top right.
@@ -248,7 +251,11 @@ extension BottomSheetHostingView {
     }
     cardMask?.path = cardPath(in: rect, radii: radii)
     for (layer, shadow) in zip(shadowLayers, cardShadows) {
-      layer.shadowPath = cardPath(in: rect, radii: radii, outset: shadow.spreadDistance)
+      layer.shadowPath = cardPath(
+        in: rect,
+        radii: cardCornerRadii(forPosition: position, spread: shadow.spreadDistance),
+        outset: shadow.spreadDistance
+      )
       (layer.mask as? CAShapeLayer)?.path = shadowMaskPath(in: rect, radii: radii, for: shadow)
     }
     for view in clipContainer.subviews {
@@ -396,8 +403,14 @@ extension BottomSheetHostingView {
       forKey: Self.cardMaskAnimationKey
     )
     for (layer, shadow) in zip(shadowLayers, cardShadows) {
+      let shadowRadii = samples.map {
+        cardCornerRadii(
+          forPosition: sheetContainerHeight - $0,
+          spread: shadow.spreadDistance
+        )
+      }
       layer.add(
-        keyframes("shadowPath", shapes.map {
+        keyframes("shadowPath", zip(rects, shadowRadii).map {
           cardPath(in: $0.0, radii: $0.1, outset: shadow.spreadDistance)
         }),
         forKey: Self.cardShadowAnimationKey
