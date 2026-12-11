@@ -82,6 +82,8 @@ public final class BottomSheetHostingView: UIView {
   /// unclipped, as before cards existed, so content drawn outside the sheet
   /// (e.g., a surface's own shadow) stays visible.
   var cornerRadii: [CGFloat] = [0, 0, 0, 0]
+  var detentCornerRadii: [[CGFloat]?]?
+  var animatedCornerIndex: Int?
   var cornerCurve: CALayerCornerCurve = .circular
 
   /// Outset shadows cast by the card, each one drawn by its own layer below
@@ -155,7 +157,7 @@ public final class BottomSheetHostingView: UIView {
 
   var activeSpringTargetIndex: Int = 0
   var activeSpringEmitsSettle = false
-  var scrimPinnedFull = false
+  var reanchorScrimOpacity: CGFloat?
   private var displayLink: CADisplayLink?
   var pendingIndex: Int?
   var pendingSnapRequest: PendingSnapRequest?
@@ -211,6 +213,7 @@ public final class BottomSheetHostingView: UIView {
   static let springAnimationKey = "bottomSheetSettle"
   static let cardBoundsAnimationKey = "bottomSheetCardBounds"
   static let cardPositionAnimationKey = "bottomSheetCardPosition"
+  static let cardCornerRadiusAnimationKey = "bottomSheetCardCornerRadius"
   static let cardMaskAnimationKey = "bottomSheetCardMask"
   static let cardShadowAnimationKey = "bottomSheetCardShadow"
   static let cardShadowMaskAnimationKey = "bottomSheetCardShadowMask"
@@ -420,7 +423,7 @@ public final class BottomSheetHostingView: UIView {
     let card = presentedCardFrame
     guard card.contains(point) else { return false }
     guard isCardShaped else { return true }
-    return cardPath(in: card).contains(point)
+    return cardPath(in: card, radii: cardCornerRadii(forPosition: currentSheetHeight)).contains(point)
   }
 
   override public func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
@@ -503,7 +506,17 @@ public final class BottomSheetHostingView: UIView {
     if hasLaidOut, rawDetentSpecs.last != previousTallestDetent || widestCardChanged {
       isContentRegionChangePending = true
     }
+    let cornerStyles = entries.map { entry -> [CGFloat]? in
+      guard let radii = entry["cornerRadii"] as? [NSNumber], radii.count == 4 else { return nil }
+      return radii.map { CGFloat(truncating: $0) }
+    }
+    let newCornerRadii = cornerStyles.contains { $0 != nil } ? cornerStyles : nil
+    let cornerRadiiChanged = newCornerRadii != detentCornerRadii
+    detentCornerRadii = newCornerRadii
     refreshDetentsFromLayout()
+    if cornerRadiiChanged {
+      updateCardShape(refreshSettle: true)
+    }
     // Set once the detents are re-resolved, so the scrim isn’t repainted
     // against the previous ones.
     scrimOpacities = entries.map { CGFloat(truncating: $0["scrimOpacity"] as? NSNumber ?? 1) }
@@ -555,7 +568,7 @@ public final class BottomSheetHostingView: UIView {
         velocity: 0,
         emitIndexChange: false,
         emitSettle: true,
-        preserveScrimPin: false
+        preserveScrimOpacity: false
       )
       interruptedSpringEmitsSettle = nil
       return
@@ -636,7 +649,7 @@ public final class BottomSheetHostingView: UIView {
     activeSpring = nil
     activeSpringEmitsSettle = false
     interruptedSpringEmitsSettle = nil
-    scrimPinnedFull = false
+    reanchorScrimOpacity = nil
     lastAppliedMaxDetentHeight = .nan
     stopDisplayLink()
     removeSettleAnimations()

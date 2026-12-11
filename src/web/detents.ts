@@ -290,15 +290,13 @@ export const areRawDetentsEqual = (
       detent.placementBias === b[index]!.placementBias
   );
 
-// Compared apart from `areRawDetentsEqual`: A scrim change only repaints the
-// scrim, and doesn’t re-resolve the detents.
-export const areScrimOpacitiesEqual = (
+export const areDetentCornerStylesEqual = (
   a: ReadonlyArray<RawDetent>,
   b: ReadonlyArray<RawDetent>
 ) =>
-  areNumbersEqual(
-    a.map((detent) => detent.scrimOpacity),
-    b.map((detent) => detent.scrimOpacity)
+  a.length === b.length &&
+  a.every((detent, index) =>
+    areNumbersEqual(detent.cornerRadii ?? [], b[index]!.cornerRadii ?? [])
   );
 
 export const areResolvedDetentsEqual = (
