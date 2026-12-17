@@ -1,33 +1,37 @@
 import Foundation
 
-/// Only movement below the lowest reachable open detent counts toward dismissal.
+/// The inherited part of a caught spring affects position, never dismissal intent.
 struct DismissDrag {
-  let anchor: CGFloat
-  private(set) var rawY: CGFloat
-  private var peak: CGFloat = 0
+  private let anchor: CGFloat
   private let limit: CGFloat
+  private var inherited: CGFloat
   private var residual: CGFloat
-  var pull: CGFloat { max(0, rawY - anchor) }
+  private var distance: CGFloat
+  private var peak: CGFloat = 0
+
+  var inputY: CGFloat? { distance > 0 ? anchor + distance : nil }
+  private var pull: CGFloat { distance - inherited }
+  var slope: CGFloat {
+    distance > 0 ? rubberBandSlope(drop, limit: limit - residual) : 0
+  }
+  private var drop: CGFloat { rubberBand(distance - residual, limit: limit - residual) }
 
   init(anchor: CGFloat, current: CGFloat, openHeight: CGFloat) {
     self.anchor = anchor
-    rawY = min(current, anchor)
-    limit = min(32, openHeight / 2)
-    // An opening spring can be farther from the anchor than the entire resistance range.
-    residual = max(0, current - anchor)
+    limit = min(overdragLimit, openHeight / 2)
+    let offset = max(0, current - anchor)
+    // Near the asymptote, keep the opening sheet where it was caught instead of inverting it.
+    residual = offset >= 0.9 * limit ? offset : 0
+    inherited = residual > 0 ? residual : inverseRubberBand(offset, limit: limit)
+    distance = inherited
   }
 
-  mutating func move(by delta: CGFloat, minimum: CGFloat) -> CGFloat {
-    let next = rawY + delta
-    if next <= anchor {
-      peak = 0
-      rawY = max(minimum, min(anchor, next + residual))
-      residual = max(0, next + residual - anchor)
-      return rawY + residual
-    }
-    rawY = next
-    peak = max(peak, pull)
-    return anchor + residual + max(0, limit - residual) * (1 - exp(-pull / 80))
+  mutating func move(to rawY: CGFloat) -> CGFloat {
+    distance = max(0, rawY - anchor)
+    inherited = min(inherited, distance)
+    residual = min(residual, distance)
+    peak = pull > 0 ? max(peak, pull) : 0
+    return distance > 0 ? anchor + residual + drop : rawY
   }
 
   func requestsDismiss(velocity: CGFloat) -> Bool {

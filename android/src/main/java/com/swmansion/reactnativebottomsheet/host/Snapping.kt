@@ -15,6 +15,9 @@ import kotlin.math.pow
 // aimed at. Matches `releaseProjection` on iOS and web.
 private const val RELEASE_PROJECTION = 0.1f
 
+// Matches `flickThreshold` on iOS and `FLICK_VELOCITY` on web.
+private const val FLICK_VELOCITY_DP = 600f
+
 // Matches `defaultSettleDuration` on iOS.
 private const val DEFAULT_SETTLE_DURATION = 0.45f
 private const val SETTLE_MIN_VISIBLE_CHANGE = 0.001f
@@ -260,7 +263,7 @@ internal class Snapping(
       { state.detentSpecs[it].position },
       currentHeight,
       velocity,
-      600f * state.density,
+      FLICK_VELOCITY_DP * state.density,
     ) ?: state.targetIndex
 
   // Same resolution as `bestSnapIndex`, against the detents captured when the drag began.
@@ -275,7 +278,7 @@ internal class Snapping(
       { specs[it].position },
       currentHeight,
       velocity,
-      600f * state.density,
+      FLICK_VELOCITY_DP * state.density,
     ) ?: state.targetIndex
 
   var dismissDrag: DismissDrag? = null
@@ -304,12 +307,21 @@ internal class Snapping(
 
   fun settleActivePan(velocity: Float, cancelled: Boolean = false) {
     val maxHeight = state.height.toFloat()
-    val currentHeight = maxHeight - state.sheetContainer.translationY
     val startingIndex = state.panStartingIndex
+    // A downward flick past the largest detent resolves as if from that detent so it moves one
+    // detent along. Any other release while overdragged resolves back to the largest detent and
+    // scales its spring velocity by the rubber-band slope to match the sheet's visual velocity.
+    val range = state.activeDragRange ?: draggableRange(startingIndex)
+    val currentTy = state.sheetContainer.translationY
+    val lift = (range.start - currentTy).coerceAtLeast(0f)
+    val slope =
+      if (lift > 0f) rubberBandSlope(lift, min(OVERDRAG_LIMIT_DP * state.density, range.start))
+      else 1f
+    val isDownwardFlickFromOverdrag = lift > 0f && velocity > FLICK_VELOCITY_DP * state.density
+    val currentHeight = maxHeight - if (isDownwardFlickFromOverdrag) range.start else currentTy
+    val snapshotSpecs = state.activeDragDetentSpecs?.takeIf { it.size == state.detentSpecs.size }
     val index =
-      state.activeDragDetentSpecs
-        ?.takeIf { it.size == state.detentSpecs.size }
-        ?.let { snapshotBestSnapIndex(currentHeight, velocity, startingIndex, it) }
+      snapshotSpecs?.let { snapshotBestSnapIndex(currentHeight, velocity, startingIndex, it) }
         ?: bestSnapIndex(currentHeight, velocity, startingIndex)
     val drag = prepareDismissDrag()
     dismissDrag = null
@@ -319,15 +331,18 @@ internal class Snapping(
     if (drag != null) {
       // A programmatic command (save, loss of access, keyboard) wins over an older touch.
       if (startingIndex != state.targetIndex) return
-      if (cancelled || drag.pull > 0f || state.detentSpecs.getOrNull(index)?.position == 0f) {
-        snapToIndex(state.targetIndex, 0f, emitIndexChange = false)
+      if (cancelled || drag.inputY != null || state.detentSpecs.getOrNull(index)?.position == 0f) {
+        val speed = if (cancelled) 0f else velocity * drag.slope
+        snapToIndex(state.targetIndex, speed, emitIndexChange = false)
         if (!cancelled && resistsDismiss && drag.requestsDismiss(velocity)) {
           host.listener?.onCloseRequest()
         }
         return
       }
     }
-    snapToIndex(index, velocity)
+    val targetTy = snapshotSpecs?.let { snapshotTranslationY(index, it) } ?: translationY(index)
+    val settleVelocity = if (lift > 0f && targetTy <= range.start) velocity * slope else velocity
+    snapToIndex(index, settleVelocity)
   }
 }
 

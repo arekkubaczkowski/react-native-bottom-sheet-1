@@ -75,7 +75,7 @@ Run the Swift gesture math tests on macOS without a simulator.
 
 ```sh
 test_dir=$(mktemp -d)
-swiftc ios/HostingView/DismissDrag.swift tests/ios/DismissDragTests.swift -o "$test_dir/dismiss-drag"
+swiftc ios/HostingView/RubberBand.swift ios/HostingView/DismissDrag.swift tests/ios/DismissDragTests.swift -o "$test_dir/dismiss-drag"
 "$test_dir/dismiss-drag"
 ```
 
@@ -84,8 +84,11 @@ The UIKit host test runs with the Mac Catalyst command above. Replace
 The Android JVM suite covers resistance in `DismissDragTest` and host behavior
 in `BottomSheetHostViewReleaseProjectionTest`.
 
-For a manual check, give an
-inline sheet a draggable zero detent and an `onDismissAttempt` handler. Pull
-down briefly, then pull past 80 points or dp. Only the second release should
-notify the handler, and the sheet should stay open until the caller closes it.
-Repeat from the top of a scroll view with collapse handoff enabled.
+For a manual check, use an inline sheet with detents `[0, '50%']`, index 1 and
+an `onDismissAttempt` handler. Drag the handle up and down by equal distances.
+With room on both sides, the sheet should stretch equally in both directions.
+Pull down briefly, then pull past 80 points or dp. Only the second release
+should notify the handler, and the sheet should stay open until the caller
+closes it. Repeat from the top of a scroll view with collapse handoff enabled.
+Catch the returning sheet and release with a short pull. The earlier gesture
+should not count toward another dismissal attempt.

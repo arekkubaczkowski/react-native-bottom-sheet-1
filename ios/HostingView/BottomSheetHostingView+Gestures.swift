@@ -22,19 +22,17 @@ extension BottomSheetHostingView {
 
     switch gesture.state {
     case .began:
-      interruptedSpringEmitsSettle = activeSpring == nil ? nil : activeSpringEmitsSettle
-      if activeSpring != nil {
-        cancelActiveSpring()
-      }
+      interruptedSpringEmitsSettle = nil
       isPanning = true
       // The user takes control: drop any index retained from props.
       pendingIndex = nil
       reanchorScrimOpacity = nil
       panStartingIndex = targetIndex
       activeDragDetentSpecs = detentSpecs
-      activeDragRange = snapshotDraggableRange(including: targetIndex, in: detentSpecs)
+      let dragRange = snapshotDraggableRange(including: targetIndex, in: detentSpecs)
+      activeDragRange = dragRange
+      panOverdrag = 0
       dismissDrag = nil
-      prepareDismissDrag()
       sheetContainer.endEditing(true)
       didMoveSheetDuringPan = false
       didCancelTouchesForPan = false
@@ -53,8 +51,7 @@ extension BottomSheetHostingView {
         // moves, pin the scrollable(s); at the largest detent, release them so
         // UIKit continues the same pan and supplies native deceleration.
         setContentInteractionEnabled(true)
-        let range = activeDragRange ?? draggableRange(including: panStartingIndex)
-        let isAtLargestDetent = sheetContainer.transform.ty <= range.minTy + 0.5
+        let isAtLargestDetent = currentTranslationY <= dragRange.minTy + 0.5
         if
           activeScrollCoordinationLevel == .handoff,
           isAtLargestDetent, verticalDirection < 0 || !activeScrollViewsAreAtStart()
@@ -75,6 +72,31 @@ extension BottomSheetHostingView {
         } else {
           panCoordinationMode = .sheet
           lockActiveScrollViews(pinToStart: isAtLargestDetent, pinInitialStarts: true)
+        }
+      }
+
+      if panCoordinationMode == .sheet {
+        if activeSpring != nil {
+          interruptedSpringEmitsSettle = activeSpringEmitsSettle
+          cancelActiveSpring()
+        }
+        prepareDismissDrag()
+        // If the pan caught a settling overdragged sheet, seed `panOverdrag`
+        // from the inverse curve while inside the band so the first move
+        // continues smoothly. A sheet caught far above `minTy` (e.g. returning
+        // from a taller programmatic detent) anchors its top where caught
+        // instead of inverting near the asymptote.
+        let allowOverdrag =
+          !(activeScrollCoordinationLevel == .handoff && !activeScrollViewStates.isEmpty)
+        if allowOverdrag {
+          let currentTy = sheetContainer.transform.ty
+          let initialLift = max(0, dragRange.minTy - currentTy)
+          let limit = min(overdragLimit, dragRange.minTy)
+          if initialLift > 0, initialLift < 0.9 * limit {
+            panOverdrag = inverseRubberBand(initialLift, limit: limit)
+          } else if initialLift > 0 {
+            activeDragRange = (minTy: min(dragRange.minTy, currentTy), maxTy: dragRange.maxTy)
+          }
         }
       }
       gesture.setTranslation(.zero, in: self)
@@ -104,6 +126,10 @@ extension BottomSheetHostingView {
           if delta < 0, !activeScrollViewsArePulledPastStart() {
             scrollViewOwnsLowerBoundary = false
             panCoordinationMode = .sheet
+            if activeSpring != nil {
+              interruptedSpringEmitsSettle = activeSpringEmitsSettle
+              cancelActiveSpring()
+            }
             lockActiveScrollViews()
           }
           return
@@ -114,6 +140,10 @@ extension BottomSheetHostingView {
         // movement is not consumed twice by UIKit and the sheet.
         if delta > 0, activeScrollViewsAreAtStart() {
           panCoordinationMode = .sheet
+          if activeSpring != nil {
+            interruptedSpringEmitsSettle = activeSpringEmitsSettle
+            cancelActiveSpring()
+          }
           lockActiveScrollViews(pinToStart: true)
         }
         return
@@ -124,8 +154,20 @@ extension BottomSheetHostingView {
       let maxTy = range.maxTy
       prepareDismissDrag()
       if dismissDrag != nil, targetIndex != panStartingIndex { return }
-      let newTy = dismissDrag?.move(by: delta, minimum: minTy)
-        ?? max(minTy, min(maxTy, sheetContainer.transform.ty + delta))
+      let allowOverdrag =
+        !(activeScrollCoordinationLevel == .handoff && !activeScrollViewStates.isEmpty)
+      let currentTy = sheetContainer.transform.ty
+      let inputTy = panOverdrag > 0 ? minTy - panOverdrag : (dismissDrag?.inputY ?? currentTy)
+      let rawTy = inputTy + delta
+      panOverdrag = allowOverdrag ? max(0, minTy - rawTy) : 0
+      let resistedTy = dismissDrag?.move(to: rawTy) ?? min(maxTy, rawTy)
+      let newTy: CGFloat
+      if panOverdrag > 0 {
+        newTy = minTy - rubberBand(panOverdrag, limit: min(overdragLimit, minTy))
+      } else {
+        // A scroll handoff can catch the sheet while it is still above the highest detent.
+        newTy = max(min(minTy, currentTy), resistedTy)
+      }
       if abs(newTy - sheetContainer.transform.ty) > .ulpOfOne {
         cancelContentTouchesForPanIfNeeded()
         didMoveSheetDuringPan = true
@@ -181,11 +223,22 @@ extension BottomSheetHostingView {
         resumeInterruptedSpring()
         return
       }
-      let currentHeight = maxHeight - sheetContainer.transform.ty
+      // A downward flick past the largest detent resolves as if from that
+      // detent so it moves one detent along. Any other release while
+      // overdragged resolves back to the largest detent and scales its spring
+      // velocity by the rubber-band slope to match the sheet's visual velocity.
+      let range = activeDragRange ?? draggableRange(including: panStartingIndex)
+      let currentTy = sheetContainer.transform.ty
+      let lift = max(0, range.minTy - currentTy)
+      let slope = lift > 0 ? rubberBandSlope(lift, limit: min(overdragLimit, range.minTy)) : 1
+      let isDownwardFlickFromOverdrag = lift > 0 && velocity > Self.flickThreshold
+      let currentHeight =
+        maxHeight - (isDownwardFlickFromOverdrag ? range.minTy : currentTy)
+      let snapshotSpecs = activeDragDetentSpecs.flatMap {
+        $0.count == detentSpecs.count ? $0 : nil
+      }
       let index =
-        activeDragDetentSpecs.flatMap {
-          $0.count == detentSpecs.count ? $0 : nil
-        }.map {
+        snapshotSpecs.map {
           snapshotBestSnapIndex(
             for: currentHeight,
             velocity: velocity,
@@ -199,6 +252,9 @@ extension BottomSheetHostingView {
         )
       prepareDismissDrag()
       let start = panStartingIndex
+      let targetTy =
+        snapshotSpecs.map { snapshotTranslationY(for: index, in: $0) } ?? translationY(for: index)
+      panOverdrag = 0
       panStartingIndex = nil
       activeDragRange = nil
       activeDragDetentSpecs = nil
@@ -206,19 +262,22 @@ extension BottomSheetHostingView {
       if let drag = dismissDrag {
         // A programmatic command (save, loss of access, keyboard) wins over an older touch.
         guard start == targetIndex else { return }
-        if gesture.state == .cancelled || drag.pull > 0 || detent(at: index).position == 0 {
-          snapToIndex(targetIndex, velocity: 0, emitIndexChange: false)
+        if gesture.state == .cancelled || drag.inputY != nil || detent(at: index).position == 0 {
+          let speed = gesture.state == .cancelled ? 0 : velocity * drag.slope
+          snapToIndex(targetIndex, velocity: speed, emitIndexChange: false)
           if gesture.state == .ended, resistsDismiss, drag.requestsDismiss(velocity: velocity) {
             eventDelegate?.bottomSheetHostingViewDidRequestClose(self)
           }
           return
         }
       }
-      snapToIndex(index, velocity: velocity)
+      let settleVelocity = lift > 0 && targetTy <= range.minTy ? velocity * slope : velocity
+      snapToIndex(index, velocity: settleVelocity)
 
     case .failed:
       dismissDrag = nil
       isPanning = false
+      panOverdrag = 0
       panStartingIndex = nil
       activeDragRange = nil
       activeDragDetentSpecs = nil
@@ -254,11 +313,11 @@ extension BottomSheetHostingView {
 
     guard !initialScrollViewStates.isEmpty else {
       // Outside a scrollable, the sheet owns any direction in which it has a
-      // detent available.
+      // detent available, and rubber-bands up past its largest detent.
       let range = draggableRange(including: targetIndex)
       let currentTy = sheetContainerHeight - currentSheetHeight
       return verticalDirection < 0
-        ? currentTy > range.minTy + 0.5
+        ? currentTy > 0.5
         : currentTy < range.maxTy - 0.5
     }
 

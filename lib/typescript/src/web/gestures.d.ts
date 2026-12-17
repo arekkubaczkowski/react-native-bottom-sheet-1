@@ -1,5 +1,5 @@
 import { type ScrollMomentum } from './scrollCoordination.js';
-import type { SheetSnapping } from './snapping.js';
+import { type SheetSnapping } from './snapping.js';
 import type { BottomSheetWebConfig, BottomSheetWebElements, ResolvedDetent } from './types.js';
 /** The controller's state and effects that a gesture reads and drives. */
 export type GesturesHost = {
@@ -9,7 +9,7 @@ export type GesturesHost = {
     readonly translateY: number;
     readonly hasLaidOut: boolean;
     readonly targetIndex: number;
-    readonly snapping: Pick<SheetSnapping, 'isSpringActive' | 'bestSnapIndex' | 'cancelSpring' | 'currentTranslateY' | 'draggableRange' | 'snapCandidateIndices' | 'snapToIndex'>;
+    readonly snapping: Pick<SheetSnapping, 'isSpringActive' | 'springEmitsSettle' | 'bestSnapIndex' | 'cancelSpring' | 'currentTranslateY' | 'draggableRange' | 'snapCandidateIndices' | 'snapToIndex'>;
     readonly momentum: Pick<ScrollMomentum, 'cancel' | 'start'>;
     isPanning: boolean;
     pendingIndex: number | null;
@@ -41,6 +41,7 @@ export declare class SheetGestures {
     private beginGesture;
     /** Port of the native `gestureRecognizerShouldBegin`. */
     private shouldBegin;
+    private cancelActiveSpring;
     /** Port of the native pan `.began` state. */
     private startPan;
     /** Returns whether the move belongs to the sheet and must not scroll. */

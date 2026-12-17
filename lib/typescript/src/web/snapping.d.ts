@@ -1,4 +1,5 @@
 import type { BottomSheetWebCallbacks, ResolvedDetent } from './types.js';
+export declare const FLICK_VELOCITY = 600;
 /** The controller's state and effects that snapping drives. */
 export type SnappingHost = {
     readonly detents: ResolvedDetent[];

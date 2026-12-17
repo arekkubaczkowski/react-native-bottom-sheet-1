@@ -45,7 +45,13 @@ struct BottomSheetHostDismissTests {
       let listener = Listener()
       host.eventDelegate = listener
       let height = initialHeight ?? positions[start]
-      host.setSheetTranslation(800 - height)
+      host.setSheetTranslation(800 - positions[start])
+      if initialHeight != nil {
+        host.activeSpring = CriticalSpring(
+          from: 800 - height, target: 800 - positions[start], v0: 0, omega: 1,
+          startTime: CACurrentMediaTime() + 10, duration: 8
+        )
+      }
       let pan = Pan()
       host.handlePan(pan)
       pan.phase = .changed
@@ -61,9 +67,39 @@ struct BottomSheetHostDismissTests {
       precondition(listener.attempts == attempts)
     }
 
+    let host = BottomSheetHostingView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+    host.sheetContainer.frame = host.bounds
+    host.detentSpecs = [0, 400].map { DetentSpec(position: $0, programmatic: false, insets: .init()) }
+    host.targetIndex = 1
+    host.hasCloseRequestHandler = true
+    host.setSheetTranslation(400)
+    let pan = Pan()
+    host.handlePan(pan)
+    pan.phase = .changed
+    pan.dy = -160
+    host.handlePan(pan)
+    let lift = host.currentSheetHeight - 400
+    pan.dy = 320
+    host.handlePan(pan)
+    let drop = 400 - host.currentSheetHeight
+    precondition(lift > 0 && abs(lift - drop) < 0.01, "Asymmetric resistance: \(lift), \(drop)")
+    pan.dy = -160
+    host.handlePan(pan)
+    precondition(abs(host.currentSheetHeight - 400) < 0.01)
+
+    pan.dy = 80
+    host.handlePan(pan)
+    let offset = 400 - host.currentSheetHeight
+    pan.phase = .ended
+    pan.speed = 700
+    host.handlePan(pan)
+    guard let request = host.pendingSnapRequest else { fatalError("Missing return spring") }
+    precondition(abs(request.velocity - pan.speed * rubberBandSlope(offset, limit: overdragLimit)) < 0.01)
+
     check([0, 0, 400], firstProgrammatic: true, pull: 260, attempts: 1)
     check([0, 0, 400, 800], pull: 400, speed: 900, attempts: 0)
     check([0, 400], initialHeight: 150, pull: 1, attempts: 0)
+    check([0, 400], initialHeight: 380, pull: 60, attempts: 0)
     check([0, 20], pull: 90, attempts: 1)
     check([0, 400], pull: 120, cancelled: true, attempts: 0)
   }

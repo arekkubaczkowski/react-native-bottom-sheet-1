@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import com.facebook.react.uimanager.RootView
 import kotlin.math.abs
+import kotlin.math.min
 
 /** The touch stream: scrim presses, the sheet's own drags, and the takeover from children. */
 internal class Gestures(
@@ -23,6 +24,9 @@ internal class Gestures(
   private var activePointerId = MotionEvent.INVALID_POINTER_ID
   private var scrimPressed = false
   private var scrimTouchActive = false
+
+  // How far the drag has gone past the largest detent, before tension.
+  private var overdrag = 0f
 
   fun onInterceptTouchEvent(event: MotionEvent): Boolean {
     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -82,9 +86,11 @@ internal class Gestures(
           val claimsSideways = touchedHit != null && !touchedHit.throughHorizontalScroller
           if (!claimsSideways && abs(dy) <= abs(dx)) return false
 
+          // Outside a scrollable, the sheet rubber-bands up past its largest detent.
           val canMoveSheet =
             if (dy < 0) {
-              state.sheetContainer.translationY > dragRange.start + 1f
+              state.sheetContainer.translationY >
+                (if (touchedHit == null) 0f else dragRange.start) + 1f
             } else {
               state.sheetContainer.translationY < dragRange.endInclusive - 1f
             }
@@ -104,7 +110,7 @@ internal class Gestures(
               return false
             }
           }
-          if (!snapping.isAtMaxDragCandidate(state.targetIndex)) {
+          if (touchedHit == null || !snapping.isAtMaxDragCandidate(state.targetIndex)) {
             lastTouchY = y
             announceGestureTakeover(event)
             return true
@@ -175,8 +181,19 @@ internal class Gestures(
         val dragRange = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
         val drag = snapping.prepareDismissDrag()
         if (drag != null && state.panStartingIndex != state.targetIndex) return true
-        val newTy = drag?.move(dy, dragRange.start)
-          ?: (state.sheetContainer.translationY + dy).coerceIn(dragRange.start, dragRange.endInclusive)
+        val inputTy =
+          if (overdrag > 0f) dragRange.start - overdrag
+          else drag?.inputY ?: state.sheetContainer.translationY
+        val rawTy = inputTy + dy
+        overdrag = (dragRange.start - rawTy).coerceAtLeast(0f)
+        val resistedTy = drag?.move(rawTy) ?: rawTy.coerceAtMost(dragRange.endInclusive)
+        val newTy =
+          if (overdrag > 0f) {
+            dragRange.start -
+              rubberBand(overdrag, min(OVERDRAG_LIMIT_DP * state.density, dragRange.start))
+          } else {
+            resistedTy
+          }
         state.sheetContainer.translationY = newTy
         snapping.emitPosition()
         return true
@@ -184,6 +201,7 @@ internal class Gestures(
       MotionEvent.ACTION_UP,
       MotionEvent.ACTION_CANCEL -> {
         state.isPanning = false
+        overdrag = 0f
         activePointerId = MotionEvent.INVALID_POINTER_ID
         val velocity =
           velocityTracker?.let { tracker ->
@@ -217,18 +235,35 @@ internal class Gestures(
     state.reanchorScrimOpacity = null
     state.panStartingIndex = state.targetIndex
     snapping.dismissDrag = null
+    state.activeAnimation?.let {
+      it.cancel()
+      state.activeAnimation = null
+    }
     val dragDetentSpecs = state.detentSpecs.toList()
     state.activeDragDetentSpecs = dragDetentSpecs
-    state.activeDragRange = snapping.snapshotDraggableRange(state.targetIndex, dragDetentSpecs)
+    val dragRange = snapping.snapshotDraggableRange(state.targetIndex, dragDetentSpecs)
+    // If the pan caught a settling overdragged sheet, seed `overdrag` from the inverse curve while
+    // inside the band so the first move continues smoothly. A sheet caught far above `start` (e.g.
+    // returning from a taller programmatic detent) anchors its top where caught instead of
+    // inverting near the asymptote.
+    val currentTy = state.sheetContainer.translationY
+    val initialLift = (dragRange.start - currentTy).coerceAtLeast(0f)
+    val limit = min(OVERDRAG_LIMIT_DP * state.density, dragRange.start)
+    if (initialLift > 0f && initialLift < 0.9f * limit) {
+      overdrag = inverseRubberBand(initialLift, limit)
+      state.activeDragRange = dragRange
+    } else if (initialLift > 0f) {
+      overdrag = 0f
+      state.activeDragRange = min(dragRange.start, currentTy)..dragRange.endInclusive
+    } else {
+      overdrag = 0f
+      state.activeDragRange = dragRange
+    }
     activePointerId = event.getPointerId(0)
     lastTouchY = event.y
     velocityTracker?.recycle()
     velocityTracker = VelocityTracker.obtain()
     velocityTracker?.addMovement(event)
-    state.activeAnimation?.let {
-      it.cancel()
-      state.activeAnimation = null
-    }
   }
 
   // Announce to ancestors that the sheet is taking over the touch stream. The
@@ -266,6 +301,7 @@ internal class Gestures(
     state.initialTouchY = 0f
     state.initialTouchX = 0f
     lastTouchY = 0f
+    overdrag = 0f
     activePointerId = MotionEvent.INVALID_POINTER_ID
     scrimPressed = false
     scrimTouchActive = false

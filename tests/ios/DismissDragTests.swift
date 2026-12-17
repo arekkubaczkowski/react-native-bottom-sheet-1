@@ -5,27 +5,32 @@ struct DismissDragTests {
   static func main() {
     for anchor: CGFloat in [0, 400] {
       var drag = DismissDrag(anchor: anchor, current: anchor, openHeight: 400)
-      let short = drag.move(by: 31, minimum: 0) - anchor
+      let short = drag.move(to: anchor + 31) - anchor
       precondition(short > 0 && short < 31)
       precondition(!drag.requestsDismiss(velocity: 1000))
-      _ = drag.move(by: 1, minimum: 0)
+      _ = drag.move(to: anchor + 32)
       precondition(!drag.requestsDismiss(velocity: 599))
       precondition(drag.requestsDismiss(velocity: 600))
-      _ = drag.move(by: 48, minimum: 0)
+      let drop = drag.move(to: anchor + 80) - anchor
       precondition(drag.requestsDismiss(velocity: 0))
-      let far = drag.move(by: 500, minimum: 0) - anchor
-      precondition(far > 31 && far <= 32)
+      precondition(abs(drop - rubberBand(80, limit: overdragLimit)) < 0.001)
+      precondition(abs(drag.slope - rubberBandSlope(drop, limit: overdragLimit)) < 0.001)
+      let far = drag.move(to: anchor + 580) - anchor
+      precondition(far > drop && far < overdragLimit)
       precondition(!drag.requestsDismiss(velocity: -100))
-      _ = drag.move(by: -12, minimum: 0)
+      _ = drag.move(to: anchor + 568)
       precondition(!drag.requestsDismiss(velocity: 0))
     }
 
     var drag = DismissDrag(anchor: 400, current: 420, openHeight: 400)
-    precondition(drag.move(by: -5, minimum: 0) == 415)
-    _ = drag.move(by: 70, minimum: 0)
+    let caught = drag.inputY!
+    precondition(abs(drag.move(to: caught) - 420) < 0.001)
+    let reversed = drag.move(to: caught - 5)
+    precondition(reversed > 415 && reversed < 420)
+    _ = drag.move(to: caught + 65)
     precondition(!drag.requestsDismiss(velocity: 0))
-    precondition(drag.move(by: -100, minimum: 0) == 385)
-    precondition(drag.move(by: 15, minimum: 0) == 400)
+    precondition(drag.move(to: 385) == 385)
+    precondition(drag.inputY == nil)
     precondition(!drag.requestsDismiss(velocity: 1000))
   }
 }

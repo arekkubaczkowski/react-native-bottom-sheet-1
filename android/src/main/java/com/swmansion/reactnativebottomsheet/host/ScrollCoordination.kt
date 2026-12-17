@@ -174,14 +174,21 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     val normalizedDy = if (nestedTouchInverted) -rawDy else rawDy
     if (normalizedDy == 0) return 0
 
-    beginNestedPanIfNeeded()
-    val range = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
+    val previewRange = state.activeDragRange ?: snapping.draggableRange(state.targetIndex)
     val oldTy = state.sheetContainer.translationY
+    // Do not jump a lifted (settling) sheet down to `start`, and do not cancel an active settle
+    // spring when the scroll cannot move the sheet in this direction.
+    val previewTy =
+      (oldTy - normalizedDy).coerceIn(minOf(previewRange.start, oldTy), previewRange.endInclusive)
+    if (previewTy == oldTy) return 0
+
+    beginNestedPanIfNeeded()
+    val range = state.activeDragRange ?: previewRange
     val drag = snapping.prepareDismissDrag()
     if (drag != null && state.panStartingIndex != state.targetIndex) return 0
     val before = drag?.inputY ?: oldTy
-    val newTy = drag?.move(-normalizedDy.toFloat(), range.start)
-      ?: (oldTy - normalizedDy).coerceIn(range.start, range.endInclusive)
+    val rawTy = (before - normalizedDy).coerceAtLeast(minOf(range.start, oldTy))
+    val newTy = drag?.move(rawTy) ?: rawTy.coerceAtMost(range.endInclusive)
     // Report finger travel, including motion absorbed by the resistance, exactly once.
     val normalizedConsumed = (before - (drag?.inputY ?: newTy)).roundToInt()
     if (newTy == oldTy && normalizedConsumed == 0) return 0

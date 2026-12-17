@@ -1,36 +1,36 @@
 package com.swmansion.reactnativebottomsheet.host
 
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/** Only movement below the lowest reachable open detent counts toward dismissal. */
+/** The inherited part of a caught spring affects position, never dismissal intent. */
 internal class DismissDrag(
   private val anchor: Float,
   current: Float,
   private val density: Float,
   openHeight: Float,
 ) {
-  private var rawY = min(current, anchor)
+  private val limit = min(OVERDRAG_LIMIT_DP * density, openHeight / 2f)
+  private val offset = max(0f, current - anchor)
+  // Near the asymptote, keep the opening sheet where it was caught instead of inverting it.
+  private var residual = if (offset >= 0.9f * limit) offset else 0f
+  private var inherited = if (residual > 0f) residual else inverseRubberBand(offset, limit)
   private var peak = 0f
-  private val limit = min(32f * density, openHeight / 2f)
-  // An opening spring can be farther from the anchor than the entire resistance range.
-  private var residual = max(0f, current - anchor)
-  val inputY: Float get() = rawY + residual
-  val distanceToAnchor: Float get() = max(0f, inputY - anchor)
-  val pull: Float get() = max(0f, rawY - anchor) / density
 
-  fun move(delta: Float, minimum: Float): Float {
-    val next = rawY + delta
-    if (next <= anchor) {
-      peak = 0f
-      rawY = max(minimum, min(anchor, next + residual))
-      residual = max(0f, next + residual - anchor)
-      return rawY + residual
-    }
-    rawY = next
-    peak = max(peak, pull)
-    return anchor + residual + max(0f, limit - residual) * (1f - exp(-pull / 80f))
+  var distanceToAnchor = inherited
+    private set
+
+  val inputY: Float? get() = if (distanceToAnchor > 0f) anchor + distanceToAnchor else null
+  val pull: Float get() = (distanceToAnchor - inherited) / density
+  private val drop: Float get() = rubberBand(distanceToAnchor - residual, limit - residual)
+  val slope: Float get() = if (distanceToAnchor > 0f) rubberBandSlope(drop, limit - residual) else 0f
+
+  fun move(rawY: Float): Float {
+    distanceToAnchor = max(0f, rawY - anchor)
+    inherited = min(inherited, distanceToAnchor)
+    residual = min(residual, distanceToAnchor)
+    peak = if (pull > 0f) max(peak, pull) else 0f
+    return if (distanceToAnchor > 0f) anchor + residual + drop else rawY
   }
 
   fun requestsDismiss(velocity: Float): Boolean =
