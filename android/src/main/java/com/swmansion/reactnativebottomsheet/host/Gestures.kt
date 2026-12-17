@@ -8,6 +8,9 @@ import com.facebook.react.uimanager.RootView
 import kotlin.math.abs
 import kotlin.math.min
 
+// A held finger produces no new MOVE samples for VelocityTracker.
+private const val FLICK_SAMPLE_WINDOW_MS = 100L
+
 /** The touch stream: scrim presses, the sheet's own drags, and the takeover from children. */
 internal class Gestures(
   private val state: SheetState,
@@ -21,6 +24,7 @@ internal class Gestures(
 
   // Touch tracking
   private var lastTouchY = 0f
+  private var lastMoveTime = 0L
   private var activePointerId = MotionEvent.INVALID_POINTER_ID
   private var scrimPressed = false
   private var scrimTouchActive = false
@@ -175,43 +179,33 @@ internal class Gestures(
         if (pointerIndex < 0) return true
         val y = event.getY(pointerIndex)
         velocityTracker?.addMovement(event)
-        val dy = y - lastTouchY
-        lastTouchY = y
-
-        val dragRange = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
-        val drag = snapping.prepareDismissDrag()
-        if (drag != null && state.panStartingIndex != state.targetIndex) return true
-        val inputTy =
-          if (overdrag > 0f) dragRange.start - overdrag
-          else drag?.inputY ?: state.sheetContainer.translationY
-        val rawTy = inputTy + dy
-        overdrag = (dragRange.start - rawTy).coerceAtLeast(0f)
-        val resistedTy = drag?.move(rawTy) ?: rawTy.coerceAtMost(dragRange.endInclusive)
-        val newTy =
-          if (overdrag > 0f) {
-            dragRange.start -
-              rubberBand(overdrag, min(OVERDRAG_LIMIT_DP * state.density, dragRange.start))
-          } else {
-            resistedTy
-          }
-        state.sheetContainer.translationY = newTy
-        snapping.emitPosition()
+        lastMoveTime = event.eventTime
+        movePan(y)
         return true
       }
       MotionEvent.ACTION_UP,
       MotionEvent.ACTION_CANCEL -> {
+        val cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL
+        val guarded = snapping.dismissDrag != null
+        if (guarded && !cancelled) {
+          val pointer = event.findPointerIndex(activePointerId)
+          if (pointer >= 0 && event.getY(pointer) != lastTouchY) movePan(event.getY(pointer))
+        }
         state.isPanning = false
         overdrag = 0f
-        activePointerId = MotionEvent.INVALID_POINTER_ID
         val velocity =
           velocityTracker?.let { tracker ->
             tracker.computeCurrentVelocity(1000)
-            val v = tracker.yVelocity
+            val v =
+              if (!guarded) tracker.yVelocity
+              else if (cancelled || event.eventTime - lastMoveTime > FLICK_SAMPLE_WINDOW_MS) 0f
+              else tracker.getYVelocity(activePointerId)
             tracker.recycle()
             v
           } ?: 0f
         velocityTracker = null
-        snapping.settleActivePan(velocity, cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL)
+        activePointerId = MotionEvent.INVALID_POINTER_ID
+        snapping.settleActivePan(velocity, cancelled)
         return true
       }
       MotionEvent.ACTION_POINTER_UP -> {
@@ -226,6 +220,30 @@ internal class Gestures(
       }
     }
     return null
+  }
+
+  private fun movePan(y: Float) {
+    val dy = y - lastTouchY
+    lastTouchY = y
+
+    val dragRange = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
+    val drag = snapping.prepareDismissDrag()
+    if (drag != null && (drag.invalidated || state.panStartingIndex != state.targetIndex)) return
+    val inputTy =
+      if (overdrag > 0f) dragRange.start - overdrag
+      else drag?.inputY ?: state.sheetContainer.translationY
+    val rawTy = inputTy + dy
+    overdrag = (dragRange.start - rawTy).coerceAtLeast(0f)
+    val resistedTy = drag?.move(rawTy) ?: rawTy.coerceAtMost(dragRange.endInclusive)
+    val newTy =
+      if (overdrag > 0f) {
+        dragRange.start -
+          rubberBand(overdrag, min(OVERDRAG_LIMIT_DP * state.density, dragRange.start))
+      } else {
+        resistedTy
+      }
+    state.sheetContainer.translationY = newTy
+    snapping.emitPosition()
   }
 
   private fun beginPan(event: MotionEvent) {

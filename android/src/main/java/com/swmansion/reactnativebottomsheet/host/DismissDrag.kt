@@ -10,6 +10,7 @@ internal class DismissDrag(
   private val density: Float,
   openHeight: Float,
 ) {
+  var invalidated = false
   private val limit = min(OVERDRAG_LIMIT_DP * density, openHeight / 2f)
   private val offset = max(0f, current - anchor)
   // Near the asymptote, keep the opening sheet where it was caught instead of inverting it.

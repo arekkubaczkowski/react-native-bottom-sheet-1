@@ -130,6 +130,7 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
 
   fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float): Boolean {
     if (!nestedScrollInProgress || !nestedSheetMoved || nestedPanSettled) return false
+    if (snapping.dismissDrag?.invalidated == true) return false
 
     val normalizedVelocityY = if (nestedTouchInverted) -velocityY else velocityY
     if (coordinationLevel(expanding = normalizedVelocityY > 0) != ScrollCoordinationLevel.HANDOFF) {
@@ -185,7 +186,7 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     beginNestedPanIfNeeded()
     val range = state.activeDragRange ?: previewRange
     val drag = snapping.prepareDismissDrag()
-    if (drag != null && state.panStartingIndex != state.targetIndex) return 0
+    if (drag != null && (drag.invalidated || state.panStartingIndex != state.targetIndex)) return 0
     val before = drag?.inputY ?: oldTy
     val rawTy = (before - normalizedDy).coerceAtLeast(minOf(range.start, oldTy))
     val newTy = drag?.move(rawTy) ?: rawTy.coerceAtMost(range.endInclusive)

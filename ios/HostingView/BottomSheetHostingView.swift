@@ -366,6 +366,7 @@ public final class BottomSheetHostingView: UIView {
     refreshDetentsFromLayout()
     let maxHeight = sheetContainerHeight
     lastAppliedMaxDetentHeight = maxHeight
+    cancelDismissDragOnResize()
     sheetContainer.bounds = CGRect(x: 0, y: 0, width: bounds.width, height: maxHeight)
     sheetContainer.center = CGPoint(x: bounds.width / 2, y: bounds.height - maxHeight / 2)
 

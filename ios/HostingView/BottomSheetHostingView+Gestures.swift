@@ -17,6 +17,23 @@ extension BottomSheetHostingView {
     )
   }
 
+  func invalidateDismissDrag() {
+    prepareDismissDrag()
+    dismissDrag?.invalidated = true
+  }
+
+  func cancelDismissDragOnResize() {
+    // A draggable zero places the lower end of the captured range at the old host height.
+    guard isPanning, dismissDrag != nil, let range = activeDragRange,
+          range.maxTy != sheetContainerHeight, sheetContainerHeight > 0 else { return }
+    dismissDrag?.invalidated = true
+    activeDragRange = draggableRange(including: targetIndex)
+    guard activeSpring == nil, detent(at: targetIndex).position > 0 else { return }
+    setSheetTranslation(translationY(for: targetIndex))
+    refitScrollIndicators()
+    emitPosition()
+  }
+
   @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
     let maxHeight = sheetContainerHeight
 
@@ -102,6 +119,8 @@ extension BottomSheetHostingView {
       gesture.setTranslation(.zero, in: self)
 
     case .changed:
+      cancelDismissDragOnResize()
+      if dismissDrag?.invalidated == true { return }
       let delta = gesture.translation(in: self).y
       gesture.setTranslation(.zero, in: self)
       let range = activeDragRange ?? draggableRange(including: panStartingIndex)
@@ -203,24 +222,27 @@ extension BottomSheetHostingView {
       }
 
     case .ended, .cancelled:
+      cancelDismissDragOnResize()
       isPanning = false
       defer { dismissDrag = nil }
       setContentInteractionEnabled(true)
       let coordinatedScrollView = !activeScrollViewStates.isEmpty
-      let sheetMoved = didMoveSheetDuringPan
-      if sheetMoved, panCoordinationMode == .sheet {
+      // A caught opening spring can absorb a full pull without moving a pixel.
+      let sheetConsumedPan = didMoveSheetDuringPan || (dismissDrag?.pull ?? 0) > 0
+      if sheetConsumedPan, panCoordinationMode == .sheet {
         // The sheet never handed ownership to content. Cancel the still-live
         // scroll pans so they cannot begin decelerating after being unpinned.
         cancelActiveScrollViewPans()
       }
       unlockActiveScrollViews()
       let velocity = gesture.velocity(in: self).y
-      if coordinatedScrollView, !sheetMoved {
+      if dismissDrag?.invalidated == true || (coordinatedScrollView && !sheetConsumedPan) {
+        panOverdrag = 0
         panStartingIndex = nil
         activeDragRange = nil
         activeDragDetentSpecs = nil
         finishScrollViewCoordination()
-        resumeInterruptedSpring()
+        if dismissDrag?.invalidated != true { resumeInterruptedSpring() }
         return
       }
       // A downward flick past the largest detent resolves as if from that
@@ -263,7 +285,14 @@ extension BottomSheetHostingView {
         // A programmatic command (save, loss of access, keyboard) wins over an older touch.
         guard start == targetIndex else { return }
         if gesture.state == .cancelled || drag.inputY != nil || detent(at: index).position == 0 {
-          let speed = gesture.state == .cancelled ? 0 : velocity * drag.slope
+          let edgeSlope = lift > 0 ? slope : drag.slope
+          var speed = gesture.state == .cancelled ? 0 : velocity * edgeSlope
+          let distance = currentTy - translationY(for: targetIndex)
+          if speed > 0, distance > 0 {
+            // The outward term v*t*exp(-omega*t) must fit above the hidden boundary.
+            let room = max(0, maxHeight - currentTy - 0.5)
+            speed = min(speed, settleOmega * min(room, distance))
+          }
           snapToIndex(targetIndex, velocity: speed, emitIndexChange: false)
           if gesture.state == .ended, resistsDismiss, drag.requestsDismiss(velocity: velocity) {
             eventDelegate?.bottomSheetHostingViewDidRequestClose(self)

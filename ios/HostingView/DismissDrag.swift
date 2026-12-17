@@ -2,6 +2,7 @@ import Foundation
 
 /// The inherited part of a caught spring affects position, never dismissal intent.
 struct DismissDrag {
+  var invalidated = false
   private let anchor: CGFloat
   private let limit: CGFloat
   private var inherited: CGFloat
@@ -10,7 +11,7 @@ struct DismissDrag {
   private var peak: CGFloat = 0
 
   var inputY: CGFloat? { distance > 0 ? anchor + distance : nil }
-  private var pull: CGFloat { distance - inherited }
+  var pull: CGFloat { distance - inherited }
   var slope: CGFloat {
     distance > 0 ? rubberBandSlope(drop, limit: limit - residual) : 0
   }

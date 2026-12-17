@@ -347,6 +347,7 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
     detents.refreshDetentsFromLayout()
     hasPerformedHostLayoutSinceAttach = true
     layoutSheetContainer(w, h)
+    snapping.cancelDismissDragOnResize()
 
     if (!state.hasLaidOut && state.detentSpecs.isNotEmpty()) {
       val indexToApply = state.pendingIndex ?: state.targetIndex

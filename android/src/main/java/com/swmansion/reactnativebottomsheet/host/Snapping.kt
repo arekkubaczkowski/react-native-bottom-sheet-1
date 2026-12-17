@@ -138,6 +138,9 @@ internal class Snapping(
   private fun detentIndexAt(position: Float): Float =
     state.interpolateAtPosition(position, state.detentSpecs.indices.map { it.toFloat() })
 
+  private val settleOmega: Float
+    get() = 8f / (if (state.settleDuration > 0f) state.settleDuration else DEFAULT_SETTLE_DURATION)
+
   fun snapToIndex(
     index: Int,
     velocity: Float,
@@ -146,6 +149,7 @@ internal class Snapping(
     preserveScrimOpacity: Boolean = false,
   ) {
     if (index < 0 || index >= state.detentSpecs.size) return
+    if (state.isPanning && index != state.targetIndex) prepareDismissDrag()?.invalidated = true
     if (emitIndexChange) {
       // A user-driven snap supersedes an index retained from props.
       state.pendingIndex = null
@@ -164,18 +168,13 @@ internal class Snapping(
 
     val currentTy = state.sheetContainer.translationY
     val distance = targetTy - currentTy
-    val settleDuration =
-      if (state.settleDuration > 0f) state.settleDuration else DEFAULT_SETTLE_DURATION
-    // A critically damped spring is settled (within ~0.5% of target) at omega*t ~= 8, so a
-    // duration maps to omega = 8/duration. This is the spring iOS runs, so both platforms settle
-    // at the same speed.
     // The spring starts at the release velocity, as native sheets do. A positive ratio heads
     // toward the target; above omega the spring would carry the sheet past it, so stiffen it to
     // the ratio instead: the sheet keeps the release velocity, decays straight onto the target
     // and finishes sooner. Moving away from the target, the spring turns the sheet around.
     val velocityRatio = if (distance != 0f) velocity / distance else 0f
     val initialVelocity = max(velocityRatio, -5f) * distance
-    val omega = max(8f / settleDuration, velocityRatio)
+    val omega = max(settleOmega, velocityRatio)
     // The spring only approaches its target: at omega*t = 8, where the settle ends, it is still a
     // fraction of the way short (0.3% from rest). Ending there would leave that fraction to a
     // one-frame jump, so the leftover is scaled out of the whole curve, as on iOS: the sheet
@@ -305,6 +304,19 @@ internal class Snapping(
     ).also { dismissDrag = it }
   }
 
+  fun cancelDismissDragOnResize() {
+    // A draggable zero places the lower end of the captured range at the old host height.
+    val drag = dismissDrag ?: return
+    val range = state.activeDragRange ?: return
+    if (!state.isPanning || range.endInclusive == state.height.toFloat() || state.height <= 0) return
+    drag.invalidated = true
+    state.activeDragRange = draggableRange(state.targetIndex)
+    val target = state.detentSpecs.getOrNull(state.targetIndex) ?: return
+    if (state.activeAnimation != null || target.position <= 0f) return
+    state.sheetContainer.translationY = translationY(state.targetIndex)
+    emitPosition()
+  }
+
   fun settleActivePan(velocity: Float, cancelled: Boolean = false) {
     val maxHeight = state.height.toFloat()
     val startingIndex = state.panStartingIndex
@@ -330,9 +342,16 @@ internal class Snapping(
     state.activeDragDetentSpecs = null
     if (drag != null) {
       // A programmatic command (save, loss of access, keyboard) wins over an older touch.
-      if (startingIndex != state.targetIndex) return
+      if (drag.invalidated || startingIndex != state.targetIndex) return
       if (cancelled || drag.inputY != null || state.detentSpecs.getOrNull(index)?.position == 0f) {
-        val speed = if (cancelled) 0f else velocity * drag.slope
+        val edgeSlope = if (lift > 0f) slope else drag.slope
+        var speed = if (cancelled) 0f else velocity * edgeSlope
+        val distance = currentTy - translationY(state.targetIndex)
+        if (speed > 0f && distance > 0f) {
+          // The outward term v*t*exp(-omega*t) must fit above the hidden boundary.
+          val room = max(0f, maxHeight - currentTy - 0.5f)
+          speed = min(speed, settleOmega * min(room, distance))
+        }
         snapToIndex(state.targetIndex, speed, emitIndexChange = false)
         if (!cancelled && resistsDismiss && drag.requestsDismiss(velocity)) {
           host.listener?.onCloseRequest()
