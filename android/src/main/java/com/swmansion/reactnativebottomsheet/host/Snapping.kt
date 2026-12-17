@@ -278,7 +278,26 @@ internal class Snapping(
       600f * state.density,
     ) ?: state.targetIndex
 
-  fun settleActivePan(velocity: Float) {
+  var dismissDrag: DismissDrag? = null
+
+  private val resistsDismiss: Boolean
+    get() = !state.modal && state.hasCloseRequestHandler && state.scrimDismissIndex != null
+
+  fun prepareDismissDrag(): DismissDrag? {
+    dismissDrag?.let { return it }
+    if (!resistsDismiss) return null
+    val start = state.panStartingIndex ?: return null
+    val specs = state.activeDragDetentSpecs ?: return null
+    if ((specs.getOrNull(start)?.position ?: 0f) <= 0f) return null
+    val lowest = specs.indices.firstOrNull {
+      specs[it].position > 0f && (!specs[it].programmatic || it == start)
+    } ?: return null
+    return DismissDrag(
+      state.height - specs[lowest].position, state.sheetContainer.translationY, state.density
+    ).also { dismissDrag = it }
+  }
+
+  fun settleActivePan(velocity: Float, cancelled: Boolean = false) {
     val maxHeight = state.height.toFloat()
     val currentHeight = maxHeight - state.sheetContainer.translationY
     val startingIndex = state.panStartingIndex
@@ -287,9 +306,22 @@ internal class Snapping(
         ?.takeIf { it.size == state.detentSpecs.size }
         ?.let { snapshotBestSnapIndex(currentHeight, velocity, startingIndex, it) }
         ?: bestSnapIndex(currentHeight, velocity, startingIndex)
+    val drag = prepareDismissDrag()
+    dismissDrag = null
     state.panStartingIndex = null
     state.activeDragRange = null
     state.activeDragDetentSpecs = null
+    if (drag != null) {
+      // A programmatic command (save, loss of access, keyboard) wins over an older touch.
+      if (startingIndex != state.targetIndex) return
+      if (cancelled || drag.pull > 0f || index == state.closedIndex) {
+        snapToIndex(state.targetIndex, 0f, emitIndexChange = false)
+        if (!cancelled && resistsDismiss && drag.requestsDismiss(velocity)) {
+          host.listener?.onCloseRequest()
+        }
+        return
+      }
+    }
     snapToIndex(index, velocity)
   }
 }

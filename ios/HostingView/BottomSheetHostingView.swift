@@ -175,6 +175,7 @@ public final class BottomSheetHostingView: UIView {
   var isPanning = false
   var lastReportedInvalidDetentMessage: String?
   var panStartingIndex: Int?
+  var dismissDrag: DismissDrag?
   var initialScrollViewStates: [ActiveScrollViewState] = []
   let scrollIndicatorFits = NSMapTable<UIScrollView, ScrollIndicatorFit>.weakToStrongObjects()
   /// The scroll views' indicator-drag recognizers the sheet listens to.
@@ -768,6 +769,7 @@ public final class BottomSheetHostingView: UIView {
     hasLaidOut = false
     isPanning = false
     panStartingIndex = nil
+    dismissDrag = nil
     activeDragRange = nil
     activeDragDetentSpecs = nil
     initialScrollViewStates = []

@@ -1,6 +1,21 @@
 import UIKit
 
 extension BottomSheetHostingView {
+  var resistsDismiss: Bool {
+    !modal && hasCloseRequestHandler && scrimDismissIndex != nil
+  }
+
+  private func prepareDismissDrag() {
+    guard dismissDrag == nil, resistsDismiss, let start = panStartingIndex,
+          let specs = activeDragDetentSpecs, specs.indices.contains(start),
+          specs[start].position > 0 else { return }
+    let lowest = specs.indices.first { specs[$0].position > 0 && (!specs[$0].programmatic || $0 == start) }
+    guard let lowest else { return }
+    dismissDrag = DismissDrag(
+      anchor: sheetContainerHeight - specs[lowest].position, current: sheetContainer.transform.ty
+    )
+  }
+
   @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
     let maxHeight = sheetContainerHeight
 
@@ -17,6 +32,8 @@ extension BottomSheetHostingView {
       panStartingIndex = targetIndex
       activeDragDetentSpecs = detentSpecs
       activeDragRange = snapshotDraggableRange(including: targetIndex, in: detentSpecs)
+      dismissDrag = nil
+      prepareDismissDrag()
       sheetContainer.endEditing(true)
       didMoveSheetDuringPan = false
       didCancelTouchesForPan = false
@@ -104,7 +121,10 @@ extension BottomSheetHostingView {
       pinActiveScrollViews()
       let minTy = range.minTy
       let maxTy = range.maxTy
-      let newTy = max(minTy, min(maxTy, sheetContainer.transform.ty + delta))
+      prepareDismissDrag()
+      if dismissDrag != nil, targetIndex != panStartingIndex { return }
+      let newTy = dismissDrag?.move(by: delta, minimum: minTy)
+        ?? max(minTy, min(maxTy, sheetContainer.transform.ty + delta))
       if abs(newTy - sheetContainer.transform.ty) > .ulpOfOne {
         cancelContentTouchesForPanIfNeeded()
         didMoveSheetDuringPan = true
@@ -141,6 +161,7 @@ extension BottomSheetHostingView {
 
     case .ended, .cancelled:
       isPanning = false
+      defer { dismissDrag = nil }
       setContentInteractionEnabled(true)
       let coordinatedScrollView = !activeScrollViewStates.isEmpty
       let sheetMoved = didMoveSheetDuringPan
@@ -175,13 +196,27 @@ extension BottomSheetHostingView {
           velocity: velocity,
           including: panStartingIndex
         )
+      prepareDismissDrag()
+      let start = panStartingIndex
       panStartingIndex = nil
       activeDragRange = nil
       activeDragDetentSpecs = nil
       finishScrollViewCoordination()
+      if let drag = dismissDrag {
+        // A programmatic command (save, loss of access, keyboard) wins over an older touch.
+        guard start == targetIndex else { return }
+        if gesture.state == .cancelled || drag.pull > 0 || index == closedIndex {
+          snapToIndex(targetIndex, velocity: 0, emitIndexChange: false)
+          if gesture.state == .ended, resistsDismiss, drag.requestsDismiss(velocity: velocity) {
+            eventDelegate?.bottomSheetHostingViewDidRequestClose(self)
+          }
+          return
+        }
+      }
       snapToIndex(index, velocity: velocity)
 
     case .failed:
+      dismissDrag = nil
       isPanning = false
       panStartingIndex = nil
       activeDragRange = nil

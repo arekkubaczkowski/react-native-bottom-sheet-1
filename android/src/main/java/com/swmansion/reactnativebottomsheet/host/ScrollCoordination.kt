@@ -25,6 +25,7 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
   var nestedScrollInProgress = false
   var nestedSheetMoved = false
   var nestedPanSettled = false
+  var releasingTouch = false
 
   val nestedScrollAxes: Int
     get() = nestedScrollingParentHelper.nestedScrollAxes
@@ -46,6 +47,7 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     state.pendingIndex = null
     state.reanchorScrimOpacity = null
     state.panStartingIndex = state.targetIndex
+    snapping.dismissDrag = null
     val dragDetentSpecs = state.detentSpecs.toList()
     state.activeDragDetentSpecs = dragDetentSpecs
     state.activeDragRange = snapping.snapshotDraggableRange(state.targetIndex, dragDetentSpecs)
@@ -73,9 +75,10 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     if (type == ViewCompat.TYPE_TOUCH && nestedScrollInProgress) {
       state.isPanning = false
       if (nestedSheetMoved && !nestedPanSettled) {
-        snapping.settleActivePan(0f)
+        snapping.settleActivePan(0f, cancelled = !releasingTouch)
       } else if (!nestedSheetMoved) {
         state.panStartingIndex = null
+        snapping.dismissDrag = null
         state.activeDragRange = null
         state.activeDragDetentSpecs = null
       }
@@ -123,7 +126,7 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
   }
 
   fun onNestedPreFling(target: View, velocityX: Float, velocityY: Float): Boolean {
-    if (!nestedScrollInProgress || !nestedSheetMoved) return false
+    if (!nestedScrollInProgress || !nestedSheetMoved || nestedPanSettled) return false
 
     val normalizedVelocityY = if (nestedTouchInverted) -velocityY else velocityY
     if (coordinationLevel(expanding = normalizedVelocityY > 0) != ScrollCoordinationLevel.HANDOFF) {
@@ -163,14 +166,19 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     beginNestedPanIfNeeded()
     val range = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
     val oldTy = state.sheetContainer.translationY
-    val newTy = (oldTy - normalizedDy).coerceIn(range.start, range.endInclusive)
-    if (newTy == oldTy) return 0
+    val drag = snapping.prepareDismissDrag()
+    if (drag != null && state.panStartingIndex != state.targetIndex) return 0
+    val before = drag?.inputY ?: oldTy
+    val newTy = drag?.move(-normalizedDy.toFloat(), range.start)
+      ?: (oldTy - normalizedDy).coerceIn(range.start, range.endInclusive)
+    // Report finger travel, including motion absorbed by the resistance, exactly once.
+    val normalizedConsumed = (before - (drag?.inputY ?: newTy)).roundToInt()
+    if (newTy == oldTy && normalizedConsumed == 0) return 0
 
     state.sheetContainer.translationY = newTy
     nestedSheetMoved = true
     snapping.emitPosition()
 
-    val normalizedConsumed = (oldTy - newTy).roundToInt()
     return if (nestedTouchInverted) -normalizedConsumed else normalizedConsumed
   }
 

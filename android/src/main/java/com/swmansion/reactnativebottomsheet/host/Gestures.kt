@@ -173,8 +173,10 @@ internal class Gestures(
         lastTouchY = y
 
         val dragRange = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
-        val newTy =
-          (state.sheetContainer.translationY + dy).coerceIn(dragRange.start, dragRange.endInclusive)
+        val drag = snapping.prepareDismissDrag()
+        if (drag != null && state.panStartingIndex != state.targetIndex) return true
+        val newTy = drag?.move(dy, dragRange.start)
+          ?: (state.sheetContainer.translationY + dy).coerceIn(dragRange.start, dragRange.endInclusive)
         state.sheetContainer.translationY = newTy
         snapping.emitPosition()
         return true
@@ -191,7 +193,7 @@ internal class Gestures(
             v
           } ?: 0f
         velocityTracker = null
-        snapping.settleActivePan(velocity)
+        snapping.settleActivePan(velocity, cancelled = event.actionMasked == MotionEvent.ACTION_CANCEL)
         return true
       }
       MotionEvent.ACTION_POINTER_UP -> {
@@ -214,6 +216,7 @@ internal class Gestures(
     state.pendingIndex = null
     state.reanchorScrimOpacity = null
     state.panStartingIndex = state.targetIndex
+    snapping.dismissDrag = null
     val dragDetentSpecs = state.detentSpecs.toList()
     state.activeDragDetentSpecs = dragDetentSpecs
     state.activeDragRange = snapping.snapshotDraggableRange(state.targetIndex, dragDetentSpecs)

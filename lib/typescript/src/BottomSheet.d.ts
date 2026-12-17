@@ -177,6 +177,14 @@ export interface BottomSheetProps {
      * use `onSettle`.
      */
     onIndexChange?: (index: number) => void;
+    /**
+     * On iOS and Android, resist dragging an inline sheet below its lowest
+     * reachable open detent. A deliberate pull calls this once on release and
+     * the sheet springs back to its starting detent. Set the controlled index
+     * to the closed detent to confirm dismissal. Requires a draggable zero
+     * detent. Short or cancelled gestures return without calling the handler.
+     */
+    onDismissAttempt?: () => void;
     /** Called when a snap animation settles, including programmatic changes. */
     onSettle?: (index: number) => void;
     /**

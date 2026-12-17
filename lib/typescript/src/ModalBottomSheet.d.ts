@@ -2,7 +2,7 @@ import type { ColorValue } from 'react-native';
 import { type BottomSheetProps } from './BottomSheet.js';
 import type { ModalDetent } from './bottomSheetUtils.js';
 /** Props for the modal bottom-sheet variant, presented through a portal by default. */
-export interface ModalBottomSheetProps extends Omit<BottomSheetProps, 'detents'> {
+export interface ModalBottomSheetProps extends Omit<BottomSheetProps, 'detents' | 'onDismissAttempt'> {
     /**
      * Snap points for the sheet, as on `BottomSheet`. A detent object can also
      * set `scrimOpacity`, in 0–1, which scales the scrim color’s alpha at that

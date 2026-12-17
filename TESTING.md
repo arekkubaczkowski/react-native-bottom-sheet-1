@@ -68,3 +68,19 @@ swiftc ios/HostingView/Types.swift ios/HostingView/DetentCornerRadii.swift \
   tests/ios/DetentCornerRadiiTests.swift -o "$test_dir/detent-corners-tests"
 "$test_dir/detent-corners-tests"
 ```
+
+## Inline dismissal resistance
+
+Run the Swift gesture math tests on macOS without a simulator.
+
+```sh
+test_dir=$(mktemp -d)
+swiftc ios/HostingView/DismissDrag.swift tests/ios/DismissDragTests.swift -o "$test_dir/dismiss-drag"
+"$test_dir/dismiss-drag"
+```
+
+The Android JVM suite includes `DismissDragTest`. For a manual check, give an
+inline sheet a draggable zero detent and an `onDismissAttempt` handler. Pull
+down briefly, then pull past 80 points or dp. Only the second release should
+notify the handler, and the sheet should stay open until the caller closes it.
+Repeat from the top of a scroll view with collapse handoff enabled.

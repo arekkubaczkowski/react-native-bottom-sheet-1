@@ -522,6 +522,12 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
 
   // MARK: - Touch handling
 
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    // onStopNestedScroll carries no reason, and interception can be disabled by the child.
+    scrollCoordination.releasingTouch = event.actionMasked == MotionEvent.ACTION_UP
+    return super.dispatchTouchEvent(event)
+  }
+
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
     gestures.onInterceptTouchEvent(event)
 
@@ -649,6 +655,7 @@ class BottomSheetHostView(context: Context) : ReactViewGroup(context), NestedScr
     state.hasLaidOut = false
     state.isPanning = false
     state.panStartingIndex = null
+    snapping.dismissDrag = null
     state.activeDragRange = null
     state.activeDragDetentSpecs = null
     gestures.clearTouchState()
