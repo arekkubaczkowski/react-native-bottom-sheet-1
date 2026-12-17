@@ -281,7 +281,9 @@ internal class Snapping(
   var dismissDrag: DismissDrag? = null
 
   private val resistsDismiss: Boolean
-    get() = !state.modal && state.hasCloseRequestHandler && state.scrimDismissIndex != null
+    get() =
+      !state.modal && state.hasCloseRequestHandler &&
+        state.detentSpecs.any { it.position == 0f && !it.programmatic }
 
   fun prepareDismissDrag(): DismissDrag? {
     dismissDrag?.let { return it }
@@ -293,7 +295,10 @@ internal class Snapping(
       specs[it].position > 0f && (!specs[it].programmatic || it == start)
     } ?: return null
     return DismissDrag(
-      state.height - specs[lowest].position, state.sheetContainer.translationY, state.density
+      anchor = state.height - specs[lowest].position,
+      current = state.sheetContainer.translationY,
+      density = state.density,
+      openHeight = specs[lowest].position,
     ).also { dismissDrag = it }
   }
 
@@ -314,7 +319,7 @@ internal class Snapping(
     if (drag != null) {
       // A programmatic command (save, loss of access, keyboard) wins over an older touch.
       if (startingIndex != state.targetIndex) return
-      if (cancelled || drag.pull > 0f || index == state.closedIndex) {
+      if (cancelled || drag.pull > 0f || state.detentSpecs.getOrNull(index)?.position == 0f) {
         snapToIndex(state.targetIndex, 0f, emitIndexChange = false)
         if (!cancelled && resistsDismiss && drag.requestsDismiss(velocity)) {
           host.listener?.onCloseRequest()

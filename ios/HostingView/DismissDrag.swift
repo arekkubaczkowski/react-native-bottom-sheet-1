@@ -5,14 +5,16 @@ struct DismissDrag {
   let anchor: CGFloat
   private(set) var rawY: CGFloat
   private var peak: CGFloat = 0
+  private let limit: CGFloat
   private var residual: CGFloat
   var pull: CGFloat { max(0, rawY - anchor) }
 
-  init(anchor: CGFloat, current: CGFloat) {
+  init(anchor: CGFloat, current: CGFloat, openHeight: CGFloat) {
     self.anchor = anchor
     rawY = min(current, anchor)
-    // Catching the return spring must not count as travel on the new gesture.
-    residual = min(32, max(0, current - anchor))
+    limit = min(32, openHeight / 2)
+    // An opening spring can be farther from the anchor than the entire resistance range.
+    residual = max(0, current - anchor)
   }
 
   mutating func move(by delta: CGFloat, minimum: CGFloat) -> CGFloat {
@@ -25,7 +27,7 @@ struct DismissDrag {
     }
     rawY = next
     peak = max(peak, pull)
-    return anchor + residual + (32 - residual) * (1 - exp(-pull / 80))
+    return anchor + residual + max(0, limit - residual) * (1 - exp(-pull / 80))
   }
 
   func requestsDismiss(velocity: CGFloat) -> Bool {

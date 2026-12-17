@@ -90,13 +90,16 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
     if (type != ViewCompat.TYPE_TOUCH || dy == 0) return
 
     val normalizedDy = if (nestedTouchInverted) -dy else dy
-    if (
-      normalizedDy > 0 && coordinationLevel(expanding = true) == ScrollCoordinationLevel.HANDOFF
-    ) {
-      consumed[1] += consumeNestedSheetScroll(dy)
+    if (normalizedDy > 0) {
+      if (coordinationLevel(expanding = true) == ScrollCoordinationLevel.HANDOFF) {
+        consumed[1] += consumeNestedSheetScroll(dy)
+      } else {
+        // Unwind the pull before returning the rest to the child, without expanding the sheet.
+        val remaining = snapping.dismissDrag?.distanceToAnchor?.roundToInt() ?: 0
+        if (remaining > 0) consumed[1] += consumeNestedSheetScroll(dy.coerceIn(-remaining, remaining))
+      }
     } else if (
-      normalizedDy < 0 &&
-        coordinationLevel(expanding = false) == ScrollCoordinationLevel.HANDOFF &&
+      coordinationLevel(expanding = false) == ScrollCoordinationLevel.HANDOFF &&
         scrollableAncestorsAreAtStart()
     ) {
       // Consume before native overscroll/RefreshControl while the sheet still
@@ -130,6 +133,10 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
 
     val normalizedVelocityY = if (nestedTouchInverted) -velocityY else velocityY
     if (coordinationLevel(expanding = normalizedVelocityY > 0) != ScrollCoordinationLevel.HANDOFF) {
+      // The child owns the fling, but stop carries no velocity to cancel a reversed pull.
+      if (normalizedVelocityY > 0 && (snapping.dismissDrag?.pull ?: 0f) > 0f) {
+        settleNestedPan(-normalizedVelocityY)
+      }
       return false
     }
     val range = state.activeDragRange ?: snapping.draggableRange(state.panStartingIndex)
@@ -146,10 +153,14 @@ internal class ScrollCoordination(private val state: SheetState, private val sna
       return false
     }
 
+    settleNestedPan(-normalizedVelocityY)
+    return true
+  }
+
+  private fun settleNestedPan(velocity: Float) {
     state.isPanning = false
     nestedPanSettled = true
-    snapping.settleActivePan(-normalizedVelocityY)
-    return true
+    snapping.settleActivePan(velocity)
   }
 
   fun onNestedFling(

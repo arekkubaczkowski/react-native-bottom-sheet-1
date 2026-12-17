@@ -797,7 +797,7 @@ extension BottomSheetHostingView {
           in: handoff.detentSpecs
         )
         : bestSnapIndex(for: currentHeight, velocity: velocity, including: handoff.startingIndex)
-      if resistsDismiss, index == closedIndex {
+      if resistsDismiss, detent(at: index).position == 0 {
         snapToIndex(targetIndex, velocity: 0, emitIndexChange: false)
       } else {
         snapToIndex(index, velocity: velocity)

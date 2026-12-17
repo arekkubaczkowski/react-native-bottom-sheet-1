@@ -79,7 +79,12 @@ swiftc ios/HostingView/DismissDrag.swift tests/ios/DismissDragTests.swift -o "$t
 "$test_dir/dismiss-drag"
 ```
 
-The Android JVM suite includes `DismissDragTest`. For a manual check, give an
+The UIKit host test runs with the Mac Catalyst command above. Replace
+`BottomSheetHostSettleTests.swift` with `BottomSheetHostDismissTests.swift`.
+The Android JVM suite covers resistance in `DismissDragTest` and host behavior
+in `BottomSheetHostViewReleaseProjectionTest`.
+
+For a manual check, give an
 inline sheet a draggable zero detent and an `onDismissAttempt` handler. Pull
 down briefly, then pull past 80 points or dp. Only the second release should
 notify the handler, and the sheet should stay open until the caller closes it.

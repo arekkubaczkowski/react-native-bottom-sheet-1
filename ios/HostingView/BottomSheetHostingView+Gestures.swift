@@ -2,7 +2,7 @@ import UIKit
 
 extension BottomSheetHostingView {
   var resistsDismiss: Bool {
-    !modal && hasCloseRequestHandler && scrimDismissIndex != nil
+    !modal && hasCloseRequestHandler && detentSpecs.contains { $0.position == 0 && !$0.programmatic }
   }
 
   private func prepareDismissDrag() {
@@ -12,7 +12,8 @@ extension BottomSheetHostingView {
     let lowest = specs.indices.first { specs[$0].position > 0 && (!specs[$0].programmatic || $0 == start) }
     guard let lowest else { return }
     dismissDrag = DismissDrag(
-      anchor: sheetContainerHeight - specs[lowest].position, current: sheetContainer.transform.ty
+      anchor: sheetContainerHeight - specs[lowest].position, current: sheetContainer.transform.ty,
+      openHeight: specs[lowest].position
     )
   }
 
@@ -205,7 +206,7 @@ extension BottomSheetHostingView {
       if let drag = dismissDrag {
         // A programmatic command (save, loss of access, keyboard) wins over an older touch.
         guard start == targetIndex else { return }
-        if gesture.state == .cancelled || drag.pull > 0 || index == closedIndex {
+        if gesture.state == .cancelled || drag.pull > 0 || detent(at: index).position == 0 {
           snapToIndex(targetIndex, velocity: 0, emitIndexChange: false)
           if gesture.state == .ended, resistsDismiss, drag.requestsDismiss(velocity: velocity) {
             eventDelegate?.bottomSheetHostingViewDidRequestClose(self)

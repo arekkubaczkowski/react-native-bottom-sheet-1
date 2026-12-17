@@ -5,12 +5,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Only movement below the lowest reachable open detent counts toward dismissal. */
-internal class DismissDrag(private val anchor: Float, current: Float, private val density: Float) {
+internal class DismissDrag(
+  private val anchor: Float,
+  current: Float,
+  private val density: Float,
+  openHeight: Float,
+) {
   private var rawY = min(current, anchor)
   private var peak = 0f
-  // Catching the return spring must not count as travel on the new gesture.
-  private var residual = (current - anchor).coerceIn(0f, 32f * density)
+  private val limit = min(32f * density, openHeight / 2f)
+  // An opening spring can be farther from the anchor than the entire resistance range.
+  private var residual = max(0f, current - anchor)
   val inputY: Float get() = rawY + residual
+  val distanceToAnchor: Float get() = max(0f, inputY - anchor)
   val pull: Float get() = max(0f, rawY - anchor) / density
 
   fun move(delta: Float, minimum: Float): Float {
@@ -23,7 +30,7 @@ internal class DismissDrag(private val anchor: Float, current: Float, private va
     }
     rawY = next
     peak = max(peak, pull)
-    return anchor + residual + (32f * density - residual) * (1f - exp(-pull / 80f))
+    return anchor + residual + max(0f, limit - residual) * (1f - exp(-pull / 80f))
   }
 
   fun requestsDismiss(velocity: Float): Boolean =
